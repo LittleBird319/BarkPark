@@ -144,6 +144,7 @@ namespace BarkPark
                 Switch_(S.MenuAutoFetch, !_settings.NoAutoFetch, on => _settings.NoAutoFetch = !on),
                 Switch_(S.MenuFun, _settings.Fun, on => { _settings.Fun = on; S.Fun = on; Retitle(); }),
                 Switch_(S.MenuSounds, !_settings.NoSounds, on => _settings.NoSounds = !on),
+                Item_(S.MenuChooseSounds, () => { using (var d = new SoundsDialog(_settings)) d.ShowDialog(this); SaveSettings(); }),
                 Item_(S.MenuSoundFolder, OpenSoundFolder),
                 Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; ShowSelected(); }),
                 Switch_(S.MenuCheckAtStart, _settings.CheckUpdatesAtStart, on => _settings.CheckUpdatesAtStart = on));

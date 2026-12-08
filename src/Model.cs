@@ -162,6 +162,14 @@ namespace BarkPark
         [DataMember] public string Value;
     }
 
+    /// <summary>A sound the user picked. An empty file means no sound for that event.</summary>
+    [DataContract]
+    public class SoundChoice
+    {
+        [DataMember] public string Event;
+        [DataMember] public string File;
+    }
+
     [DataContract]
     public class BufferName
     {
@@ -178,6 +186,7 @@ namespace BarkPark
         [DataMember] public bool NoAutoFetch;
         [DataMember] public bool Fun;
         [DataMember] public bool NoSounds;
+        [DataMember] public List<SoundChoice> SoundFiles;
         [DataMember] public bool NoPictures;
         [DataMember] public bool CheckUpdatesAtStart;
         [DataMember] public List<BufferName> Buffers;

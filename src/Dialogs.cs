@@ -188,4 +188,62 @@ namespace BarkPark
             Speech.Say(gone + " removed.");
         }
     }
+
+    class SoundsDialog : Dialog
+    {
+        readonly Settings _s;
+        readonly ListBox _list = new ListBox { Height = 180 };
+
+        public SoundsDialog(Settings settings) : base(S.SoundsTitle, 560, 330)
+        {
+            _s = settings;
+            Add(_list, S.SoundsList);
+            var play = Button(S.SoundPlay, (s, e) => Play());
+            Buttons(play, Button(S.SoundPick, (s, e) => Pick()), Button(S.SoundNone, (s, e) => Set("")), Button(S.SoundUsual, (s, e) => Set(null)));
+            var close = Button(S.CloseButton, null, DialogResult.Cancel);
+            Buttons(close);
+            CancelButton = close;
+            AcceptButton = play;
+            Fill(0);
+        }
+
+        string Current { get { return _list.SelectedIndex < 0 ? null : Sounds.Names[_list.SelectedIndex]; } }
+
+        void Fill(int at)
+        {
+            _list.Items.Clear();
+            foreach (var n in Sounds.Names) _list.Items.Add(Sounds.Describe(_s, n));
+            _list.SelectedIndex = at;
+        }
+
+        void Play()
+        {
+            if (Current != null && !Sounds.PlayFile(Sounds.FileFor(_s, Current))) Speech.Say(S.SoundCannot);
+        }
+
+        void Pick()
+        {
+            if (Current == null) return;
+            var now = Sounds.FileFor(_s, Current);
+            using (var open = new OpenFileDialog
+            {
+                Filter = "Wave sounds|*.wav",
+                InitialDirectory = now == null ? Sounds.WindowsMedia : System.IO.Path.GetDirectoryName(now)
+            })
+            {
+                if (open.ShowDialog(this) != DialogResult.OK) return;
+                Set(open.FileName);
+                Play();
+            }
+        }
+
+        void Set(string file)
+        {
+            if (Current == null) return;
+            int at = _list.SelectedIndex;
+            Sounds.Choose(_s, Current, file);
+            Fill(at);
+            _list.Focus();
+        }
+    }
 }

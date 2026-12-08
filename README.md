@@ -2,13 +2,13 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
-## Version 0.4
+## Version 0.5
 
 - Post, reply, boost, favorite and bookmark, with content warnings, visibility and attachments.
 - Buffers: Home, Mentions, Notifications, Direct messages, Local, Federated, Favorites, Bookmarks, Sent,
   Following, Followers, lists, hashtags, people, conversations and search.
 - Filters for words, hashtags, people, servers, boosts, replies and media with no description.
-- Auto-read for chosen buffers. Fun mode with dog words. Your own sounds. Pictures and a media player.
+- Auto-read for chosen buffers. Fun mode with dog words. Choose your own sound for each event. Pictures and a media player.
 - Newest on top or bottom; relative time, clock time, or both.
 - Check for updates from the Help menu.
 

@@ -1,10 +1,13 @@
-// Bark Park - sounds. Each sound is a .wav file with a fixed name. Your own files in
-// "my sounds folder" (Options menu) are used first, then any that came with Bark Park.
+// Bark Park - sounds. For each event the first of these is used: the file you picked in "Choose sounds",
+// a .wav with the event's name in your sounds folder, one that came with Bark Park, and last a suggestion
+// from the Media folder of Windows. Suggestions are only names: no sound files are copied or shared.
 // Every sound goes along with words, so nothing is sound-only.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Media;
+using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace BarkPark
 {
@@ -12,28 +15,87 @@ namespace BarkPark
     {
         public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error" };
 
+        static readonly string[] Words = { "Bark Park opens", "New posts arrive", "Someone mentions you", "A direct message arrives",
+            "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work" };
+
+        // The first that exists is used: a dog-park choice if you have it, otherwise one Windows comes with.
+        static readonly string[][] Suggested =
+        {
+            new[] { "dogbark.wav", "Windows Logon.wav" },
+            new[] { "pop.wav", "Windows Navigation Start.wav" },
+            new[] { "small dog.wav", "Windows Notify Messaging.wav" },
+            new[] { "whistle.wav", "Windows Message Nudge.wav" },
+            new[] { "dog.wav", "Windows Notify System Generic.wav" },
+            new[] { "WHOOSH.WAV", "Windows Notify Calendar.wav" },
+            new[] { "howler.wav", "tada.wav" },
+            new[] { "big kiss.wav", "Windows Ding.wav" },
+            new[] { "uh-oh.WAV", "Windows Error.wav" }
+        };
+
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park", "Sounds"); } }
+
+        public static string WindowsMedia { get { return Path.Combine(Environment.GetEnvironmentVariable("WINDIR") ?? @"C:\Windows", "Media"); } }
+
+        static SoundChoice Choice(Settings s, string name)
+        {
+            return s.SoundFiles == null ? null : s.SoundFiles.FirstOrDefault(c => c.Event == name);
+        }
+
+        /// <summary>The file that would play, or null for silence.</summary>
+        public static string FileFor(Settings s, string name)
+        {
+            var chosen = Choice(s, name);
+            if (chosen != null)
+            {
+                if (string.IsNullOrEmpty(chosen.File)) return null;
+                if (File.Exists(chosen.File)) return chosen.File;
+            }
+            var places = new List<string>
+            {
+                Path.Combine(Folder, name + ".wav"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds", name + ".wav")
+            };
+            places.AddRange(Suggested[Array.IndexOf(Names, name)].Select(f => Path.Combine(WindowsMedia, f)));
+            return places.FirstOrDefault(File.Exists);
+        }
+
+        /// <summary>Picks a file, "" for no sound, or null to go back to the usual one.</summary>
+        public static void Choose(Settings s, string name, string file)
+        {
+            if (s.SoundFiles == null) s.SoundFiles = new List<SoundChoice>();
+            s.SoundFiles.RemoveAll(c => c.Event == name);
+            if (file != null) s.SoundFiles.Add(new SoundChoice { Event = name, File = file });
+        }
+
+        public static string Describe(Settings s, string name)
+        {
+            var file = FileFor(s, name);
+            return Words[Array.IndexOf(Names, name)] + ": " + (file == null ? "no sound" : Path.GetFileName(file));
+        }
+
+        // Windows' own player: it also handles .wav files with compressed sound inside, as many older ones have.
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+        static extern bool PlaySound(string file, IntPtr module, uint flags);
+        const uint Async = 0x1, NoDefault = 0x2, FromFile = 0x20000;
+
+        public static bool PlayFile(string file)
+        {
+            try { return file != null && PlaySound(file, IntPtr.Zero, Async | NoDefault | FromFile); }
+            catch (Exception) { return false; }   // a damaged sound file is not worth interrupting anyone for
+        }
 
         public static void Play(string name)
         {
-            if (Item.Look.NoSounds) return;
-            try
-            {
-                var file = Path.Combine(Folder, name + ".wav");
-                if (!File.Exists(file)) file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds", name + ".wav");
-                if (File.Exists(file)) new SoundPlayer(file).Play();
-            }
-            catch (Exception) { }   // a damaged sound file is not worth interrupting anyone for
+            if (!Item.Look.NoSounds) PlayFile(FileFor(Item.Look, name));
         }
 
         public static void MakeFolder()
         {
             Directory.CreateDirectory(Folder);
             File.WriteAllText(Path.Combine(Folder, "How to add sounds.txt"),
-                "Put .wav files in this folder with these names:\r\n\r\n" +
-                "startup.wav - Bark Park opens\r\nnewpost.wav - new posts arrive\r\nmention.wav - someone mentions you\r\n" +
-                "message.wav - a direct message arrives\r\nnotification.wav - other notifications\r\nsent.wav - your post is sent\r\n" +
-                "boost.wav - you boost a post\r\nfavorite.wav - you favorite a post\r\nerror.wav - something didn't work\r\n");
+                "Easiest: in Bark Park, choose \"Choose sounds\" in the Options menu.\r\n\r\n" +
+                "Or put .wav files in this folder with these names:\r\n\r\n" +
+                string.Join("", Names.Select((n, i) => n + ".wav - " + Words[i] + "\r\n")));
         }
     }
 }

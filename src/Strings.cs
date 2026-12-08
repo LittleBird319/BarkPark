@@ -57,6 +57,14 @@ namespace BarkPark
         public const string MenuAutoFetch = "Get new posts &automatically";
         public const string MenuFun = "F&un mode (dog words)";
         public const string MenuSounds = "&Sounds";
+        public const string MenuChooseSounds = "&Choose sounds...";
+        public const string SoundsTitle = "Choose sounds";
+        public const string SoundsList = "&Events:";
+        public const string SoundPlay = "&Play";
+        public const string SoundPick = "&Choose a file...";
+        public const string SoundNone = "&No sound";
+        public const string SoundUsual = "&Usual sound";
+        public const string SoundCannot = "That sound couldn't be played.";
         public const string MenuSoundFolder = "Open my sounds f&older";
         public const string MenuPictures = "Show &pictures";
         public const string MenuCheckAtStart = "Check for updates when Bar&k Park opens";
