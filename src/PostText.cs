@@ -27,7 +27,7 @@ namespace BarkPark
             return t.Trim();
         }
 
-        static string OneLine(string t) { return Regex.Replace(t ?? "", @"\s+", " ").Trim(); }
+        public static string OneLine(string t) { return Regex.Replace(t ?? "", @"\s+", " ").Trim(); }
 
         public static string Age(string createdAt, DateTime nowUtc)
         {

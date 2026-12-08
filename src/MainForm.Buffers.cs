@@ -1,0 +1,439 @@
+// Bark Park - opening, filling and showing buffers.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    partial class MainForm
+    {
+        const int MostRead = 5;
+
+        readonly List<Timeline> _buffers = new List<Timeline>();
+        Timeline _current;
+        SignIn _signIn;
+        Mastodon _api;
+        Account _me;
+        int _limit = 500;
+        bool _checking;
+
+        string MyServer { get { return _signIn == null ? "" : new Uri(_signIn.Server).Authority; } }
+
+        
+
+        static string TitleFor(string key, string title)
+        {
+            return key.IndexOf(':') < 0 ? S.BufferTitle(key) : title;
+        }
+
+        List<Item> View(Timeline b) { return b.View(_settings, MyServer); }
+
+        // ---- signing in ----
+
+        async void Start(object sender, EventArgs e)
+        {
+            Sounds.Play("startup");
+            _list.Focus();
+            _signIn = Storage.Load();
+            if (_signIn == null) Speech.Say(S.Welcome);
+            else await Connect();
+            if (_settings.CheckUpdatesAtStart) await CheckUpdate(false);
+        }
+
+        async Task Connect()
+        {
+            var api = _api = new Mastodon(_signIn.Server, _signIn.AccessToken);
+            _me = null;
+            _buffers.Clear();
+            _current = null;
+            var names = _settings.Buffers ?? new[] { "home", "mentions", "notifications", "messages" }.Select(k => new BufferName { Key = k }).ToList();
+            if (!names.Any(n => n.Key == "home")) names.Insert(0, new BufferName { Key = "home" });
+            foreach (var n in names) _buffers.Add(new Timeline(n.Key, TitleFor(n.Key, n.Title)));
+            Switch(_buffers[0], false);
+            Speech.Say(S.Fetching);
+            if (!await WhoAmI(api)) return;
+            await Fetch(_current);
+            // The others fill quietly, so switching to them is quick.
+            foreach (var b in _buffers.ToList())
+                if (api == _api && !b.Loaded) await Fetch(b, true);
+            if (api == _api) _timer.Start();
+        }
+
+        /// <summary>Learns whose account this is. Tried again later if the server can't be reached.</summary>
+        async Task<bool> WhoAmI(Mastodon api)
+        {
+            if (_me != null) return true;
+            try
+            {
+                var me = await api.Me();
+                if (api != _api) return false;
+                _me = me;
+                Text = S.AppName + " - @" + me.Acct;
+                _timer.Start();
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); return false; }
+            try
+            {
+                var info = await api.Get<InstanceInfo>("/api/v2/instance");
+                if (info.Configuration != null && info.Configuration.Statuses != null && info.Configuration.Statuses.MaxCharacters > 0)
+                    _limit = info.Configuration.Statuses.MaxCharacters;
+            }
+            catch (Exception) { }   // the usual 500 will do
+            return api == _api;
+        }
+
+        async void DoSignIn()
+        {
+            using (var d = new SignInDialog())
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                _signIn = d.Result;
+            }
+            try { Storage.Save(_signIn); }
+            catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
+            _settings.Buffers = null;
+            _list.Focus();
+            await Connect();
+        }
+
+        async void DoSignOut()
+        {
+            if (_signIn == null) { Speech.Say(S.NotSignedIn); return; }
+            if (MessageBox.Show(this, S.SignOutQuestion, S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var api = _api;
+            var old = _signIn;
+            _timer.Stop();
+            _signIn = null; _api = null; _me = null;
+            Storage.Forget();
+            _settings.Buffers = null;
+            SaveSettings();
+            _buffers.Clear();
+            _current = null;
+            FillBufferList();
+            ShowList(false);
+            Text = S.AppName;
+            Speech.Say(S.SignedOut);
+            try { await api.Revoke(old); } catch (Exception) { }
+        }
+
+        void Failed(Exception ex)
+        {
+            Sounds.Play("error");
+            var m = ex as MastodonException;
+            Speech.Say(m != null && m.Code == 401 ? ex.Message : S.FetchFailed + ex.Message);
+        }
+
+        // ---- showing ----
+
+        void FillBufferList()
+        {
+            _showing = true;
+            _bufferList.BeginUpdate();
+            _bufferList.Items.Clear();
+            foreach (var b in _buffers) _bufferList.Items.Add(b.Title);
+            _bufferList.SelectedIndex = _buffers.IndexOf(_current);
+            _bufferList.EndUpdate();
+            _showing = false;
+        }
+
+        void Switch(Timeline b, bool say)
+        {
+            if (_current != null) _current.Place = _list.SelectedItem as Item;
+            _current = b;
+            FillBufferList();
+            ShowList(false);
+            if (_autoReadItem != null) _autoReadItem.Checked = AutoReads(b);
+            if (say) Speech.Say(S.SwitchedTo(b.Title, _list.Items.Count));
+        }
+
+        void Step(int by)
+        {
+            if (_buffers.Count == 0) return;
+            int i = (_buffers.IndexOf(_current) + by + _buffers.Count) % _buffers.Count;
+            Switch(_buffers[i], true);
+        }
+
+        /// <summary>
+        /// Makes the list match the buffer, changing as little as possible so the screen reader isn't disturbed.
+        /// You stay on the same row; a buffer seen for the first time starts at its newest.
+        /// </summary>
+        void ShowList(bool keep)
+        {
+            var wanted = _current == null ? new List<Item>() : View(_current);
+            var selected = keep ? _list.SelectedItem as Item : (_current == null ? null : _current.Place);
+            int top = _list.TopIndex;
+            _showing = true;
+            _list.BeginUpdate();
+            if (!keep) _list.Items.Clear();
+            var set = new HashSet<Item>(wanted);
+            for (int i = _list.Items.Count - 1; i >= 0; i--)
+                if (!set.Contains((Item)_list.Items[i])) _list.Items.RemoveAt(i);
+            for (int i = 0; i < wanted.Count; i++)
+                if (i >= _list.Items.Count || _list.Items[i] != wanted[i]) _list.Items.Insert(i, wanted[i]);
+            while (_list.Items.Count > wanted.Count) _list.Items.RemoveAt(_list.Items.Count - 1);
+            if (wanted.Count > 0)
+            {
+                int at = selected == null ? -1 : wanted.IndexOf(selected);
+                if (at < 0)
+                {
+                    bool newestFirst = _current.Kind != "thread";
+                    at = _settings.NewestAtBottom == newestFirst ? wanted.Count - 1 : 0;
+                }
+                if (_list.SelectedIndex != at) _list.SelectedIndex = at;
+                if (keep && top < _list.Items.Count && _list.SelectedItem != selected) _list.TopIndex = top;
+            }
+            _list.EndUpdate();
+            _showing = false;
+            _listLabel.Text = _current == null ? "" : _current.Title;
+            _list.AccessibleName = _listLabel.Text;
+            ShowSelected();
+        }
+
+        void ShowSelected()
+        {
+            var item = _list.SelectedItem as Item;
+            var text = item == null ? "" : item.Full(DateTime.UtcNow);
+            if (_full.Text != text) _full.Text = text;
+            ShowPicture(item);
+        }
+
+        void ShowPicture(Item item)
+        {
+            var post = item == null ? null : item.Post;
+            Media picture = null;
+            // Never before you've chosen to look: not behind a content warning or a sensitive mark.
+            if (!_settings.NoPictures && post != null && post.Attachments != null && !post.Sensitive && string.IsNullOrWhiteSpace(post.SpoilerText))
+                picture = post.Attachments.FirstOrDefault(m => m.PreviewUrl != null && m.PreviewUrl.StartsWith("https://"));
+            if (picture == null) { _picture.Visible = false; _picture.Tag = null; return; }
+            _picture.Visible = true;
+            _picture.AccessibleName = picture.Description ?? S.NoDescription;
+            if ((string)_picture.Tag == picture.PreviewUrl) return;
+            _picture.Tag = picture.PreviewUrl;
+            _picture.Image = null;
+            _picture.LoadAsync(picture.PreviewUrl);
+        }
+
+        void ReadSelected()
+        {
+            var item = _list.SelectedItem as Item;
+            if (item == null) { Speech.Say(_signIn == null ? S.NotSignedIn : S.NothingHere); return; }
+            if (item.Tag != null) { OpenTag(item.Tag.Name); return; }
+            _full.Focus();
+            _full.Select(0, 0);
+        }
+
+        /// <summary>
+        /// Writes every line of the list again, so times and words are right. The list otherwise keeps
+        /// the words it was first given. You stay on the same row.
+        /// </summary>
+        void Redraw()
+        {
+            if (_current != null) _current.Place = _list.SelectedItem as Item;
+            ShowList(false);
+        }
+
+        // ---- opening and closing ----
+
+        void RememberBuffers()
+        {
+            _settings.Buffers = _buffers.Where(b => b.Kind != "thread" && b.Kind != "search")
+                .Select(b => new BufferName { Key = b.Key, Title = b.Title }).ToList();
+            SaveSettings();
+        }
+
+        async void Open(string key, string title)
+        {
+            if (_api == null) { Speech.Say(S.NotSignedIn); return; }
+            var b = _buffers.FirstOrDefault(x => x.Key == key);
+            if (b == null)
+            {
+                b = new Timeline(key, TitleFor(key, title));
+                _buffers.Add(b);
+                RememberBuffers();
+            }
+            Switch(b, true);
+            _list.Focus();
+            if (!b.Loaded) await Fetch(b);
+        }
+
+        void Dismiss()
+        {
+            if (_current == null) return;
+            if (_current.Kind == "home") { Speech.Say(S.CannotDismissHome); return; }
+            var gone = _current;
+            int i = _buffers.IndexOf(gone);
+            _buffers.Remove(gone);
+            _current = null;
+            Switch(_buffers[Math.Min(i, _buffers.Count - 1)], false);
+            RememberBuffers();
+            Speech.Say(S.Dismissed(gone.Title) + " " + S.SwitchedTo(_current.Title, _list.Items.Count));
+        }
+
+        void ClearBuffer()
+        {
+            if (_current == null) return;
+            _current.Clear();
+            ShowList(false);
+            Speech.Say(S.Cleared(_current.Title));
+        }
+
+        // ---- fetching ----
+
+        /// <summary>Gets new things for one buffer. Quiet means no speech unless auto-read is on.</summary>
+        async Task<List<Item>> Fetch(Timeline b, bool quiet = false)
+        {
+            var nothing = new List<Item>();
+            if (_api == null || b == null) { if (!quiet) Speech.Say(S.NotSignedIn); return nothing; }
+            if (b.Busy) { if (!quiet) Speech.Say(S.Busy); return nothing; }
+            var api = _api;
+            b.Busy = true;
+            try
+            {
+                if (!await WhoAmI(api)) return nothing;
+                bool first = !b.Loaded;
+                var fresh = await b.Load(api, _me.Id);
+                if (api != _api || !_buffers.Contains(b)) return nothing;
+                var shown = View(b);
+                var visible = fresh.Where(shown.Contains).ToList();
+                if (b == _current)
+                {
+                    if (quiet) ShowList(true);
+                    else
+                    {
+                        _current.Place = _list.SelectedItem as Item;
+                        ShowList(false);
+                    }
+                }
+                if (!quiet)
+                    Speech.Say(first ? (visible.Count == 0 ? S.NothingHere : S.Loaded(visible.Count))
+                                     : visible.Count == 0 ? S.NothingNew : S.NewItems(visible.Count, b.Title));
+                if (!first && AutoReads(b)) ReadAloud(b, visible);
+                return first ? nothing : visible;
+            }
+            catch (Exception ex)
+            {
+                if (api == _api && !quiet) Failed(ex);
+                return nothing;
+            }
+            finally { b.Busy = false; }
+        }
+
+        async void FetchOlder()
+        {
+            var b = _current;
+            if (_api == null || b == null) { Speech.Say(S.NotSignedIn); return; }
+            if (!b.Loaded) { await Fetch(b); return; }
+            if (b.Busy) { Speech.Say(S.Busy); return; }
+            var api = _api;
+            b.Busy = true;
+            try
+            {
+                var older = await b.LoadOlder(api);
+                if (api != _api) return;
+                var shown = View(b);
+                int count = older.Count(shown.Contains);
+                if (b == _current) ShowList(true);
+                Speech.Say(count == 0 ? S.NoOlder : S.OlderItems(count));
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+            finally { b.Busy = false; }
+        }
+
+        /// <summary>Every minute: look for new things, and play one sound for the most important kind.</summary>
+        async Task CheckForNew()
+        {
+            if (_checking || _settings.NoAutoFetch || _api == null) return;
+            _checking = true;
+            try
+            {
+                var found = new HashSet<string>();
+                foreach (var b in _buffers.ToList())
+                {
+                    if (!b.Live) continue;
+                    var fresh = await Fetch(b, true);
+                    if (fresh.Count == 0) continue;
+                    if (b.Kind == "messages") found.Add("message");
+                    else if (fresh.Any(i => i.Notification != null && i.Notification.Type == "mention")) found.Add("mention");
+                    else if (b.Kind == "notifications") found.Add("notification");
+                    else found.Add("newpost");
+                }
+                var sound = new[] { "message", "mention", "notification", "newpost" }.FirstOrDefault(found.Contains);
+                if (sound != null) Sounds.Play(sound);
+            }
+            finally { _checking = false; }
+        }
+
+        // ---- auto-read ----
+
+        bool AutoReads(Timeline b) { return b != null && _settings.AutoRead != null && _settings.AutoRead.Contains(b.Key); }
+
+        void ToggleAutoRead()
+        {
+            if (_current == null) { Speech.Say(S.NotSignedIn); return; }
+            if (_settings.AutoRead == null) _settings.AutoRead = new List<string>();
+            bool on = !_settings.AutoRead.Remove(_current.Key);
+            if (on) _settings.AutoRead.Add(_current.Key);
+            SaveSettings();
+            MenuChanged();
+            var name = "Auto-read for " + _current.Title;
+            Speech.Say(on ? S.On(name) : S.Off(name));
+        }
+
+        /// <summary>Reads new things, oldest first. Sound and video are only mentioned, never played.</summary>
+        void ReadAloud(Timeline b, List<Item> fresh)
+        {
+            if (fresh.Count == 0) return;
+            var oldestFirst = Enumerable.Reverse(fresh).ToList();
+            var now = DateTime.UtcNow;
+            var words = b.Title + ". " + string.Join(". ", oldestFirst.Take(MostRead).Select(i => i.Line(now)));
+            if (fresh.Count > MostRead) words += ". " + S.AndMore(fresh.Count - MostRead);
+            Speech.Say(words);
+        }
+
+        // ---- choices ----
+
+        void SetOrder(bool newestAtBottom)
+        {
+            var selected = _list.SelectedItem as Item;
+            _settings.NewestAtBottom = newestAtBottom;
+            if (_current != null) _current.Place = selected;
+            ShowList(false);
+            Speech.Say(newestAtBottom ? S.NowNewestBottom : S.NowNewestTop);
+            SaveSettings();
+            MenuChanged();
+        }
+
+        void SetTimes(TimeStyle style)
+        {
+            _settings.Times = (int)style;
+            Redraw();
+            Speech.Say(style == TimeStyle.Ago ? S.NowTimeAgo : style == TimeStyle.Clock ? S.NowTimeClock : S.NowTimeBoth);
+            SaveSettings();
+            MenuChanged();
+        }
+
+        void EditFilters()
+        {
+            using (var d = new FiltersDialog(_settings)) d.ShowDialog(this);
+            SaveSettings();
+            Redraw();
+        }
+
+        void Retitle()
+        {
+            foreach (var b in _buffers) b.Title = TitleFor(b.Key, b.Title);
+            FillBufferList();
+            Redraw();
+        }
+
+        void SaveSettings()
+        {
+            try { Storage.SaveSettings(_settings); }
+            catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
+        }
+    }
+}

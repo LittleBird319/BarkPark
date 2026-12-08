@@ -1,288 +1,197 @@
-// Bark Park - the main window: the home timeline as a list, and the full post below it.
+// Bark Park - the main window: buffers on the left, the current buffer as a list, and the full post below.
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BarkPark
 {
-    class MainForm : Form
+    partial class MainForm : Form
     {
-        class Row
-        {
-            public Status Post;
-            public Settings Settings;
-            public override string ToString() { return PostText.Line(Post, DateTime.UtcNow, (TimeStyle)Settings.Times); }
-        }
-
-        readonly ListBox _list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true, AccessibleName = S.HomeList };
+        readonly ListBox _bufferList = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = S.BufferList };
+        readonly ListBox _list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true };
+        readonly Label _listLabel = new Label { AutoSize = true };
         readonly TextBox _full = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, AccessibleName = S.PostText };
+        readonly PictureBox _picture = new PictureBox { Dock = DockStyle.Right, Width = 220, SizeMode = PictureBoxSizeMode.Zoom, Visible = false };
         readonly Label _status = new Label { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(4) };
+        readonly Timer _timer = new Timer { Interval = 60000 };
         readonly Settings _settings = Storage.LoadSettings();
-        ToolStripMenuItem _newestTop, _newestBottom;
-        readonly ToolStripMenuItem[] _times = new ToolStripMenuItem[3];
-        SignIn _signIn;
-        Mastodon _api;
-        bool _busy;
+        MenuStrip _menu;
+        ToolStripMenuItem _autoReadItem;
+        bool _showing;
 
         public MainForm()
         {
+            Item.Look = _settings;
+            S.Fun = _settings.Fun;
             Text = S.AppName;
             Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 11f);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(760, 540);
+            ClientSize = new Size(960, 600);
             StartPosition = FormStartPosition.CenterScreen;
 
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(6) };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            split.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 65));
-            split.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 35));
-            split.Controls.Add(new Label { Text = S.HomeList, AutoSize = true });
-            split.Controls.Add(_list);
-            split.Controls.Add(new Label { Text = S.PostText, AutoSize = true });
-            split.Controls.Add(_full);
+            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Padding = new Padding(6) };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
+            var lower = new Panel { Dock = DockStyle.Fill };
+            lower.Controls.Add(_full);
+            lower.Controls.Add(_picture);
+            table.Controls.Add(new Label { Text = S.BufferList, AutoSize = true }, 0, 0);
+            table.Controls.Add(_bufferList, 0, 1);
+            table.SetRowSpan(_bufferList, 3);
+            table.Controls.Add(_listLabel, 1, 0);
+            table.Controls.Add(_list, 1, 1);
+            table.Controls.Add(new Label { Text = S.PostText, AutoSize = true }, 1, 2);
+            table.Controls.Add(lower, 1, 3);
+            // Tab goes: posts, full post, buffers.
+            _list.TabIndex = 0;
+            lower.TabIndex = 1;
+            _bufferList.TabIndex = 2;
 
-            var menu = Menus();
-            Controls.Add(split);
+            Controls.Add(table);
             Controls.Add(_status);
-            Controls.Add(menu);
-            MainMenuStrip = menu;
+            BuildMenu();
             Speech.Attach(_status);
 
-            _list.SelectedIndexChanged += (s, e) => ShowSelected();
-            _list.DoubleClick += (s, e) => _full.Focus();
+            _list.SelectedIndexChanged += (s, e) => { if (!_showing) ShowSelected(); };
+            _list.DoubleClick += (s, e) => ReadSelected();
+            _bufferList.SelectedIndexChanged += (s, e) =>
+            {
+                if (!_showing && _bufferList.SelectedIndex >= 0) Switch(_buffers[_bufferList.SelectedIndex], false);
+            };
+            _timer.Tick += async (s, e) => await CheckForNew();
             Shown += Start;
         }
 
-        MenuStrip Menus()
-        {
-            var menu = new MenuStrip();
-            var account = new ToolStripMenuItem(S.MenuAccount);
-            account.DropDownItems.Add(Item(S.MenuSignIn, Keys.Control | Keys.N, () => DoSignIn()));
-            account.DropDownItems.Add(Item(S.MenuSignOut, Keys.None, () => DoSignOut()));
-            account.DropDownItems.Add(Item(S.MenuExit, Keys.None, () => Close()));
-            var timeline = new ToolStripMenuItem(S.MenuTimeline);
-            timeline.DropDownItems.Add(Item(S.MenuRefresh, Keys.F5, async () => await Fetch(false)));
-            timeline.DropDownItems.Add(Item(S.MenuOlder, Keys.Control | Keys.O, async () => await Fetch(true)));
-            var open = Item(S.MenuOpen, Keys.None, () => OpenInBrowser());
-            open.ShortcutKeyDisplayString = "Ctrl+Enter";
-            timeline.DropDownItems.Add(open);
-            var view = new ToolStripMenuItem(S.MenuView);
-            _newestTop = Item(S.MenuNewestTop, Keys.None, () => SetOrder(false));
-            _newestBottom = Item(S.MenuNewestBottom, Keys.None, () => SetOrder(true));
-            view.DropDownItems.Add(_newestTop);
-            view.DropDownItems.Add(_newestBottom);
-            ShowOrderChoice();
-            view.DropDownItems.Add(new ToolStripSeparator());
-            _times[0] = Item(S.MenuTimeAgo, Keys.None, () => SetTimes(TimeStyle.Ago));
-            _times[1] = Item(S.MenuTimeClock, Keys.None, () => SetTimes(TimeStyle.Clock));
-            _times[2] = Item(S.MenuTimeBoth, Keys.None, () => SetTimes(TimeStyle.Both));
-            view.DropDownItems.AddRange(_times);
-            ShowTimeChoice();
-            var help = new ToolStripMenuItem(S.MenuHelp);
-            help.DropDownItems.Add(Item(S.MenuKeys, Keys.F1, () => MessageBox.Show(this, S.Keys, S.AppName)));
-            help.DropDownItems.Add(Item(S.MenuAbout, Keys.None, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
-            menu.Items.AddRange(new ToolStripItem[] { account, timeline, view, help });
-            return menu;
-        }
+        // ---- menus ----
 
-        void ShowOrderChoice()
-        {
-            _newestTop.Checked = !_settings.NewestAtBottom;
-            _newestBottom.Checked = _settings.NewestAtBottom;
-        }
-
-        /// <summary>Turns the list around if needed. You stay on the same post.</summary>
-        void SetOrder(bool newestAtBottom)
-        {
-            if (_settings.NewestAtBottom != newestAtBottom)
-            {
-                _settings.NewestAtBottom = newestAtBottom;
-                var selected = _list.SelectedItem;
-                var rows = new object[_list.Items.Count];
-                _list.Items.CopyTo(rows, 0);
-                Array.Reverse(rows);
-                _list.BeginUpdate();
-                _list.Items.Clear();
-                _list.Items.AddRange(rows);
-                _list.SelectedItem = selected;
-                _list.EndUpdate();
-            }
-            ShowOrderChoice();
-            Speech.Say(newestAtBottom ? S.NowNewestBottom : S.NowNewestTop);
-            SaveSettings();
-        }
-
-        void ShowTimeChoice()
-        {
-            for (int i = 0; i < _times.Length; i++) _times[i].Checked = i == _settings.Times;
-        }
-
-        void SetTimes(TimeStyle style)
-        {
-            _settings.Times = (int)style;
-            ShowTimeChoice();
-            Redraw();
-            Speech.Say(style == TimeStyle.Ago ? S.NowTimeAgo : style == TimeStyle.Clock ? S.NowTimeClock : S.NowTimeBoth);
-            SaveSettings();
-        }
-
-        void SaveSettings()
-        {
-            try { Storage.SaveSettings(_settings); }
-            catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
-        }
-
-        /// <summary>
-        /// Writes every line of the list again, so times are right. The list otherwise keeps the words
-        /// it was first given ("5 minutes ago" would never change). You stay on the same post.
-        /// </summary>
-        void Redraw()
-        {
-            if (_list.Items.Count == 0) return;
-            int selected = _list.SelectedIndex, top = _list.TopIndex;
-            var rows = new object[_list.Items.Count];
-            _list.Items.CopyTo(rows, 0);
-            _list.BeginUpdate();
-            _list.Items.Clear();
-            _list.Items.AddRange(rows);
-            _list.SelectedIndex = selected;
-            _list.TopIndex = top;
-            _list.EndUpdate();
-        }
-
-        static ToolStripMenuItem Item(string text, Keys keys, Action act)
+        static ToolStripMenuItem Item_(string text, Action act, Keys keys = Keys.None, string shown = null)
         {
             var item = new ToolStripMenuItem(text, null, (s, e) => act());
             if (keys != Keys.None) item.ShortcutKeys = keys;
+            if (shown != null) item.ShortcutKeyDisplayString = shown;
             return item;
+        }
+
+        static ToolStripMenuItem Menu_(string text, params ToolStripItem[] items)
+        {
+            var m = new ToolStripMenuItem(text);
+            m.DropDownItems.AddRange(items);
+            return m;
+        }
+
+        static ToolStripMenuItem Checked(ToolStripMenuItem item, bool on) { item.Checked = on; return item; }
+
+        /// <summary>Built again whenever a choice changes, so check marks and words are always right.</summary>
+        void BuildMenu()
+        {
+            var account = Menu_(S.MenuAccount,
+                Item_(S.MenuSignIn, DoSignIn, Keys.Control | Keys.N),
+                Item_(S.MenuSignOut, DoSignOut),
+                Item_(S.MenuExit, Close));
+            var post = Menu_(S.MenuPost,
+                Item_(S.MenuNew, NewPost, Keys.Control | Keys.P),
+                Item_(S.MenuReply, Reply, Keys.Control | Keys.R),
+                Item_(S.MenuBoost, () => Toggle("reblog"), Keys.Control | Keys.B),
+                Item_(S.MenuFavorite, () => Toggle("favourite"), Keys.Control | Keys.L),
+                Item_(S.MenuBookmark, () => Toggle("bookmark"), Keys.Control | Keys.K),
+                new ToolStripSeparator(),
+                Item_(S.MenuThread, Thread_, Keys.Control | Keys.T),
+                Item_(S.MenuPerson, Person, Keys.Control | Keys.I),
+                Item_(S.MenuHashtag, Hashtags, Keys.Control | Keys.H),
+                Item_(S.MenuMedia, ShowMedia, Keys.Control | Keys.M),
+                Item_(S.MenuOpen, OpenInBrowser, Keys.None, "Ctrl+Enter"));
+
+            var buffers = Menu_(S.MenuBuffers);
+            var kinds = new[] { "home", "mentions", "notifications", "messages", "local", "federated", "favorites", "bookmarks", "sent", "following", "followers" };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var kind = kinds[i];
+                var keys = i < 9 ? Keys.Control | (Keys.D1 + i) : Keys.Control | Keys.Shift | (Keys.D1 + (i - 9));
+                buffers.DropDownItems.Add(Item_(S.BufferTitle(kind), () => Open(kind, null), keys));
+            }
+            buffers.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                new ToolStripSeparator(),
+                Item_(S.MenuLists, Lists),
+                Item_(S.MenuFollowedTags, FollowedTags),
+                Item_(S.MenuSearch, Search, Keys.Control | Keys.F),
+                new ToolStripSeparator(),
+                Item_(S.MenuRefresh, async () => await Fetch(_current), Keys.F5),
+                Item_(S.MenuOlder, FetchOlder, Keys.Control | Keys.O),
+                _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), AutoReads(_current)),
+                Item_(S.MenuDismiss, Dismiss, Keys.Control | Keys.W),
+                Item_(S.MenuClear, ClearBuffer, Keys.None, "Ctrl+Delete")
+            });
+
+            var view = Menu_(S.MenuView,
+                Checked(Item_(S.MenuNewestTop, () => SetOrder(false)), !_settings.NewestAtBottom),
+                Checked(Item_(S.MenuNewestBottom, () => SetOrder(true)), _settings.NewestAtBottom),
+                new ToolStripSeparator(),
+                Checked(Item_(S.MenuTimeAgo, () => SetTimes(TimeStyle.Ago)), _settings.Times == 0),
+                Checked(Item_(S.MenuTimeClock, () => SetTimes(TimeStyle.Clock)), _settings.Times == 1),
+                Checked(Item_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both)), _settings.Times == 2));
+
+            var options = Menu_(S.MenuOptions,
+                Item_(S.MenuFilters, EditFilters),
+                Switch_(S.MenuAutoFetch, !_settings.NoAutoFetch, on => _settings.NoAutoFetch = !on),
+                Switch_(S.MenuFun, _settings.Fun, on => { _settings.Fun = on; S.Fun = on; Retitle(); }),
+                Switch_(S.MenuSounds, !_settings.NoSounds, on => _settings.NoSounds = !on),
+                Item_(S.MenuSoundFolder, OpenSoundFolder),
+                Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; ShowSelected(); }),
+                Switch_(S.MenuCheckAtStart, _settings.CheckUpdatesAtStart, on => _settings.CheckUpdatesAtStart = on));
+
+            var help = Menu_(S.MenuHelp,
+                Item_(S.MenuKeys, () => MessageBox.Show(this, S.Keys, S.AppName), Keys.F1),
+                Item_(S.MenuUpdate, async () => await CheckUpdate(true)),
+                Item_(S.MenuAbout, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
+
+            var menu = new MenuStrip();
+            menu.Items.AddRange(new ToolStripItem[] { account, post, buffers, view, options, help });
+            if (_menu != null) { Controls.Remove(_menu); _menu.Dispose(); }
+            _menu = menu;
+            Controls.Add(menu);
+            MainMenuStrip = menu;
+        }
+
+        /// <summary>Rebuilds the menu after the current click has finished with it.</summary>
+        void MenuChanged() { BeginInvoke((Action)BuildMenu); }
+
+        ToolStripMenuItem Switch_(string text, bool on, Action<bool> set)
+        {
+            return Checked(Item_(text, () =>
+            {
+                set(!on);
+                SaveSettings();
+                MenuChanged();
+                var name = text.Replace("&", "");
+                Speech.Say(on ? S.Off(name) : S.On(name));
+            }), on);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            bool onPost = _list.Focused || _full.Focused;
-            if (keyData == (Keys.Control | Keys.Enter) && onPost) { OpenInBrowser(); return true; }
-            if (keyData == Keys.Enter && _list.Focused)
+            if (_list.Focused)
             {
-                if (_list.SelectedIndex < 0) Speech.Say(_signIn == null ? S.NotSignedIn : S.NoPost);
-                else { _full.Focus(); _full.Select(0, 0); }
-                return true;
+                if (keyData == Keys.Left) { Step(-1); return true; }
+                if (keyData == Keys.Right) { Step(1); return true; }
+                if (keyData == Keys.Enter) { ReadSelected(); return true; }
             }
-            if (keyData == Keys.Escape && _full.Focused) { _list.Focus(); return true; }
+            if (_list.Focused || _bufferList.Focused)
+            {
+                if (keyData == (Keys.Control | Keys.A)) { ToggleAutoRead(); return true; }
+                if (keyData == (Keys.Control | Keys.Delete)) { ClearBuffer(); return true; }
+            }
+            if (keyData == (Keys.Control | Keys.Enter) && (_list.Focused || _full.Focused)) { OpenInBrowser(); return true; }
+            if (keyData == Keys.Escape && (_full.Focused || _bufferList.Focused)) { _list.Focus(); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
-        }
-
-        async void Start(object sender, EventArgs e)
-        {
-            _list.Focus();
-            _signIn = Storage.Load();
-            if (_signIn == null) { Speech.Say(S.Welcome); return; }
-            _api = new Mastodon(_signIn.Server, _signIn.AccessToken);
-            await Fetch(false);
-        }
-
-        void ShowSelected()
-        {
-            var row = _list.SelectedItem as Row;
-            _full.Text = row == null ? "" : PostText.Full(row.Post, DateTime.UtcNow, (TimeStyle)_settings.Times);
-        }
-
-        async void DoSignIn()
-        {
-            using (var d = new SignInDialog())
-            {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                _signIn = d.Result;
-            }
-            _api = new Mastodon(_signIn.Server, _signIn.AccessToken);
-            _list.Items.Clear();
-            _full.Text = "";
-            _list.Focus();
-            var api = _api;
-            try { Storage.Save(_signIn); }
-            catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
-            try
-            {
-                var me = await api.Me();
-                if (api != _api) return;
-                Text = S.AppName + " - @" + me.Acct;
-                Speech.Say(S.SignedInAs(me.Name));
-            }
-            catch (MastodonException ex) { Speech.Say(ex.Message); }
-            _busy = false;
-            await Fetch(false);
-        }
-
-        async void DoSignOut()
-        {
-            if (_signIn == null) { Speech.Say(S.NotSignedIn); return; }
-            if (MessageBox.Show(this, S.SignOutQuestion, S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            var api = _api;
-            var old = _signIn;
-            _signIn = null;
-            _api = null;
-            Storage.Forget();
-            _list.Items.Clear();
-            _full.Text = "";
-            Text = S.AppName;
-            Speech.Say(S.SignedOut);
-            try { await api.Revoke(old); } catch (MastodonException) { }
-        }
-
-        /// <summary>Fetches newer (or older) posts. Your place in the list stays where it was.</summary>
-        async Task Fetch(bool older)
-        {
-            if (_api == null) { Speech.Say(S.NotSignedIn); return; }
-            if (_busy) { Speech.Say(S.Busy); return; }
-            _busy = true;
-            var api = _api;
-            try
-            {
-                bool first = _list.Items.Count == 0;
-                if (first) { older = false; Speech.Say(S.Fetching); }
-                List<Status> posts;
-                if (first) posts = await api.Latest();
-                else if (older) posts = await api.Older(((Row)_list.Items[Order.Oldest(_list.Items.Count, _settings.NewestAtBottom)]).Post.Id);
-                else posts = await api.Newer(((Row)_list.Items[Order.Newest(_list.Items.Count, _settings.NewestAtBottom)]).Post.Id);
-                if (api != _api) return;   // signed out or switched while waiting
-
-                // Pressing F5 or Control+O also brings "how long ago" up to date.
-                if (posts.Count == 0 && (TimeStyle)_settings.Times != TimeStyle.Clock) Redraw();
-                if (posts.Count == 0) { Speech.Say(first ? S.Empty : older ? S.NoOlder : S.NothingNew); return; }
-                var selected = _list.SelectedItem;
-                var rows = posts.ConvertAll(post => new Row { Post = post, Settings = _settings });
-                _list.BeginUpdate();
-                Order.Add(_list.Items, rows, older, _settings.NewestAtBottom);
-                // Stay on the same post; the first time, start on the newest one.
-                if (selected == null) _list.SelectedIndex = Order.Newest(_list.Items.Count, _settings.NewestAtBottom);
-                else if (_list.SelectedItem != selected) _list.SelectedItem = selected;
-                _list.EndUpdate();
-                if (!first) Redraw();
-                Speech.Say(first ? S.Loaded(posts.Count) : older ? S.OlderPosts(posts.Count) : S.NewPosts(posts.Count));
-            }
-            catch (MastodonException ex)
-            {
-                if (api == _api) Speech.Say(ex.Code == 401 ? ex.Message : S.FetchFailed + ex.Message);
-            }
-            finally { _busy = false; }
-        }
-
-        void OpenInBrowser()
-        {
-            var row = _list.SelectedItem as Row;
-            if (row == null) { Speech.Say(S.NoPost); return; }
-            var url = (row.Post.Reblog ?? row.Post).Url;
-            // Only web addresses are opened, whatever a server sends.
-            Uri u;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return;
-            try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-            catch (Exception ex) { Speech.Say(S.Crash(ex.Message)); }
         }
     }
 }

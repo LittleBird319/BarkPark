@@ -1,0 +1,188 @@
+// Bark Park - a buffer: one list of things from your server, and how to get more of it.
+// Keys look like "home", "tag:dogs", "list:5", "followers:123" or "search:statuses:puppies".
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace BarkPark
+{
+    public class Timeline
+    {
+        const int MostPages = 5;
+
+        public readonly string Key, Kind, Argument;
+        public string Title;
+        /// <summary>Everything fetched, newest first, before filters.</summary>
+        public readonly List<Item> All = new List<Item>();
+        public bool Loaded, Busy;
+        string _older, _newer;
+
+        /// <summary>The row you were on, so it can be found again when you come back.</summary>
+        public Item Place;
+
+        public Timeline(string key, string title)
+        {
+            Key = key;
+            Title = title;
+            int colon = key.IndexOf(':');
+            Kind = colon < 0 ? key : key.Substring(0, colon);
+            Argument = colon < 0 ? "" : key.Substring(colon + 1);
+        }
+
+        /// <summary>A stream of posts in time order, where "newer than this" makes sense.</summary>
+        public bool IsStream
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case "home": case "mentions": case "notifications": case "local": case "federated":
+                    case "sent": case "user": case "tag": case "list": return true;
+                    default: return false;
+                }
+            }
+        }
+
+        /// <summary>Checked now and then for new things.</summary>
+        public bool Live { get { return IsStream || Kind == "messages"; } }
+
+        /// <summary>Filters never hide your own posts, what you saved, or a conversation you asked to see.</summary>
+        public bool Filtered
+        {
+            get { return Kind != "sent" && Kind != "favorites" && Kind != "bookmarks" && Kind != "thread" && Kind != "following" && Kind != "followers"; }
+        }
+
+        public bool HidesBoosts { get { return IsStream && Kind != "mentions" && Kind != "notifications"; } }
+
+        string Path(string myId)
+        {
+            var a = Uri.EscapeDataString(Argument);
+            switch (Kind)
+            {
+                case "home": return "/api/v1/timelines/home?limit=40";
+                case "mentions": return "/api/v1/notifications?types[]=mention&limit=40";
+                case "notifications": return "/api/v1/notifications?limit=40";
+                case "messages": return "/api/v1/conversations?limit=40";
+                case "local": return "/api/v1/timelines/public?local=true&limit=40";
+                case "federated": return "/api/v1/timelines/public?limit=40";
+                case "favorites": return "/api/v1/favourites?limit=40";
+                case "bookmarks": return "/api/v1/bookmarks?limit=40";
+                case "sent": return "/api/v1/accounts/" + Uri.EscapeDataString(myId) + "/statuses?limit=40";
+                case "user": return "/api/v1/accounts/" + a + "/statuses?limit=40";
+                case "following": return "/api/v1/accounts/" + (Argument.Length == 0 ? Uri.EscapeDataString(myId) : a) + "/following?limit=80";
+                case "followers": return "/api/v1/accounts/" + (Argument.Length == 0 ? Uri.EscapeDataString(myId) : a) + "/followers?limit=80";
+                case "tag": return "/api/v1/timelines/tag/" + a + "?limit=40";
+                case "list": return "/api/v1/timelines/list/" + a + "?limit=40";
+                default: throw new ArgumentException(Key);
+            }
+        }
+
+        List<Item> Items(byte[] body)
+        {
+            switch (Kind)
+            {
+                case "mentions": case "notifications": return Mastodon.Read<List<Notification>>(body).Select(Item.Of).ToList();
+                case "messages": return Mastodon.Read<List<Conversation>>(body).Where(c => c.LastStatus != null).Select(Item.Of).ToList();
+                case "following": case "followers": return Mastodon.Read<List<Account>>(body).Select(Item.Of).ToList();
+                default: return Mastodon.Read<List<Status>>(body).Select(Item.Of).ToList();
+            }
+        }
+
+        /// <summary>Search results and conversations are fetched whole, not in pages.</summary>
+        async Task<List<Item>> Whole(Mastodon api)
+        {
+            if (Kind == "thread")
+            {
+                var main = await api.Get<Status>("/api/v1/statuses/" + Uri.EscapeDataString(Argument));
+                var context = await api.Get<Context>("/api/v1/statuses/" + Uri.EscapeDataString(Argument) + "/context");
+                var all = context.Ancestors.Concat(new[] { main }).Concat(context.Descendants).Select(Item.Of).ToList();
+                all.Reverse();   // kept newest first, like the rest
+                return all;
+            }
+            int colon = Argument.IndexOf(':');
+            var type = Argument.Substring(0, colon);
+            var found = await api.Get<SearchResult>("/api/v2/search?limit=40&resolve=true&type=" + type + "&q=" + Uri.EscapeDataString(Argument.Substring(colon + 1)));
+            if (type == "accounts") return (found.Accounts ?? new List<Account>()).Select(Item.Of).ToList();
+            if (type == "hashtags") return (found.Hashtags ?? new List<Tag>()).Select(Item.Of).ToList();
+            return (found.Statuses ?? new List<Status>()).Select(Item.Of).ToList();
+        }
+
+        /// <summary>Adds what isn't already here, at the top or the bottom. Returns what was added.</summary>
+        public List<Item> Merge(List<Item> items, bool older)
+        {
+            var have = new HashSet<string>(All.Select(i => i.Id));
+            var fresh = items.Where(i => have.Add(i.Id)).ToList();
+            var groups = new HashSet<string>(fresh.Where(i => i.Group != null).Select(i => i.Group));
+            if (!older && groups.Count > 0) All.RemoveAll(i => i.Group != null && groups.Contains(i.Group));
+            if (older) All.AddRange(fresh); else All.InsertRange(0, fresh);
+            return fresh;
+        }
+
+        public async Task<List<Item>> Load(Mastodon api, string myId)
+        {
+            if (Kind == "thread" || Kind == "search")
+            {
+                var items = Merge(await Whole(api), false);
+                Loaded = true;
+                return items;
+            }
+            if (!Loaded)
+            {
+                var page = await api.Get(Path(myId));
+                var items = Merge(Items(page.Body), true);
+                _older = page.Older;
+                _newer = page.Newer;
+                Loaded = true;
+                return items;
+            }
+            if (IsStream && _newer != null)
+            {
+                var fresh = new List<Item>();
+                for (int i = 0; i < MostPages; i++)
+                {
+                    var page = await api.Get(_newer);
+                    var items = Items(page.Body);
+                    if (items.Count == 0) break;
+                    fresh.InsertRange(0, Merge(items, false));
+                    if (page.Newer == null) break;
+                    _newer = page.Newer;
+                }
+                return fresh;
+            }
+            var latest = await api.Get(Path(myId));
+            bool wasEmpty = All.Count == 0;
+            var added = Merge(Items(latest.Body), false);
+            if (wasEmpty) _older = latest.Older;
+            if (latest.Newer != null) _newer = latest.Newer;
+            return added;
+        }
+
+        public async Task<List<Item>> LoadOlder(Mastodon api)
+        {
+            if (_older == null) return new List<Item>();
+            var page = await api.Get(_older);
+            var items = Merge(Items(page.Body), true);
+            _older = page.Older;
+            return items;
+        }
+
+        /// <summary>Empties the buffer. New things still arrive; older ones can be loaded again.</summary>
+        public void Clear()
+        {
+            All.Clear();
+            Place = null;
+            _older = null;
+            if (_newer == null) Loaded = false;
+        }
+
+        /// <summary>The rows to show, in the chosen order, with filters applied.</summary>
+        public List<Item> View(Settings s, string myServer)
+        {
+            var view = Filtered ? All.Where(i => !Filters.Hidden(i, s, myServer, HidesBoosts)).ToList() : new List<Item>(All);
+            if (s.NewestAtBottom) view.Reverse();
+            return view;
+        }
+    }
+}

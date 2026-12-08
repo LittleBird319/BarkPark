@@ -40,8 +40,8 @@ static class Tests
         Equal("1 minute ago", PostText.Age("2026-01-10T11:59:00.000Z", now), "one minute");
         Equal("2 hours ago", PostText.Age("2026-01-10T10:00:00.000Z", now), "two hours");
         Equal("1 day ago", PostText.Age("2026-01-09T11:00:00.000Z", now), "one day");
-        Equal("1 new post.", S.NewPosts(1), "singular");
-        Equal("2 new posts.", S.NewPosts(2), "plural");
+        Equal("1 item.", S.Loaded(1), "singular");
+        Equal("2 items.", S.Loaded(2), "plural");
 
         var post = new Status
         {
@@ -57,16 +57,44 @@ static class Tests
         Check(hidden.Contains("Content warning: spoilers") && !hidden.Contains("Look"), "content warning hides text");
         Check(PostText.Full(post, now).Contains("Look"), "full post shows text");
 
-        foreach (bool bottom in new[] { false, true })
-        {
-            var list = new List<object>();
-            Order.Add(list, new[] { 4, 3 }, false, bottom);
-            Order.Add(list, new[] { 6, 5 }, false, bottom);
-            Order.Add(list, new[] { 2, 1 }, true, bottom);
-            Equal(bottom ? "1,2,3,4,5,6" : "6,5,4,3,2,1", string.Join(",", list), "order, bottom=" + bottom);
-            Equal(6, list[Order.Newest(list.Count, bottom)], "newest");
-            Equal(1, list[Order.Oldest(list.Count, bottom)], "oldest");
-        }
+        var look = new Settings();
+        var buffer = new Timeline("home", "Home");
+        Func<int, Item> item = n => new Item { Id = n.ToString(), Status = new Status { Id = n.ToString(), Account = post.Account, Content = "<p>number " + n + " cats</p>" } };
+        buffer.Merge(new List<Item> { item(4), item(3) }, true);
+        Equal(1, buffer.Merge(new List<Item> { item(5), item(4) }, false).Count, "no doubles");
+        buffer.Merge(new List<Item> { item(2) }, true);
+        Equal("5,4,3,2", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest on top");
+        look.NewestAtBottom = true;
+        Equal("2,3,4,5", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest at bottom");
+
+        look.Filters = new List<Filter> { new Filter { Type = (int)FilterType.Word, Value = "cat" } };
+        Equal(4, buffer.View(look, "x").Count, "whole words only");
+        look.Filters[0].Value = "CATS";
+        Equal(0, buffer.View(look, "x").Count, "word filter");
+        Equal(4, buffer.All.Count, "filtering deletes nothing");
+        var one = item(9);
+        Func<FilterType, string, bool> hides = (type, value) => Filters.Hidden(one,
+            new Settings { Filters = new List<Filter> { new Filter { Type = (int)type, Value = Filters.Tidy(type, value) } } }, "home.example", true);
+        Check(hides(FilterType.Person, "@sam@example.org"), "person");
+        Check(hides(FilterType.Server, "https://example.org/"), "server");
+        Check(!hides(FilterType.Server, "home.example"), "other server");
+        one.Status.Tags = new List<Tag> { new Tag { Name = "dogs" } };
+        Check(hides(FilterType.Hashtag, "#Dogs"), "hashtag");
+        var boosted = new Item { Status = new Status { Account = post.Account, Reblog = one.Status } };
+        Check(Filters.Hidden(boosted, new Settings { HideBoosts = true }, "x", true), "hide boosts");
+        Check(!Filters.Hidden(boosted, new Settings { HideBoosts = true }, "x", false), "boosts kept outside timelines");
+        one.Status.InReplyTo = "1";
+        Check(Filters.Hidden(one, new Settings { HideReplies = true }, "x", true), "hide replies");
+
+        var note = Item.Of(new Notification { Id = "n", Type = "follow", Account = post.Account, CreatedAt = DateTime.UtcNow.ToString("o") });
+        Equal("Sam followed you, just now", note.Line(DateTime.UtcNow), "follow notification");
+        S.Fun = true;
+        Equal("Sam joined your pack, just now", note.Line(DateTime.UtcNow), "fun words");
+        S.Fun = false;
+
+        var links = new Mastodon.Page();
+        Mastodon.ReadLinks("<https://x.org/a?max_id=1>; rel=\"next\", <https://x.org/a?min_id=9>; rel=\"prev\"", links);
+        Equal("https://x.org/a?max_id=1|https://x.org/a?min_id=9", links.Older + "|" + links.Newer, "page links");
 
         System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");
         var noon = new DateTime(2026, 6, 10, 12, 0, 0, DateTimeKind.Local).ToUniversalTime();
@@ -110,11 +138,14 @@ static class Tests
                 var path = c.Request.Url.PathAndQuery;
                 if (c.Request.HttpMethod == "POST") forms.Add(new StreamReader(c.Request.InputStream).ReadToEnd());
                 string reply = "[]";
+                var me = "http://127.0.0.1:" + port;
                 if (path == "/api/v1/apps") reply = "{\"client_id\":\"id\",\"client_secret\":\"secret\"}";
                 else if (path == "/oauth/token") reply = "{\"access_token\":\"tok\"}";
-                else if (path.Contains("min_id=1")) reply = "[" + Json(3) + "," + Json(2) + "]";
+                else if (path == "/api/v1/statuses") reply = Json(7);
+                else if (path == "/api/v2/media") reply = "{\"id\":\"m1\",\"type\":\"image\",\"url\":\"https://x.org/m.png\"}";
+                else if (path.Contains("min_id=1")) { reply = "[" + Json(3) + "," + Json(2) + "]"; c.Response.AddHeader("Link", "<" + me + "/api/v1/timelines/home?min_id=3>; rel=\"prev\""); }
                 else if (path.Contains("min_id=3")) reply = "[" + Json(4) + "]";
-                else if (path.EndsWith("home?limit=40")) reply = "[" + Json(1) + "]";
+                else if (path.EndsWith("home?limit=40")) { reply = "[" + Json(1) + "]"; c.Response.AddHeader("Link", "<" + me + "/api/v1/timelines/home?max_id=1>; rel=\"next\", <" + me + "/api/v1/timelines/home?min_id=1>; rel=\"prev\""); }
                 if (path.Contains("verify_credentials")) { c.Response.StatusCode = 401; reply = "{}"; }
                 var bytes = Encoding.UTF8.GetBytes(reply);
                 c.Response.OutputStream.Write(bytes, 0, bytes.Length);
@@ -127,10 +158,20 @@ static class Tests
         Equal("id", app.ClientId, "register app");
         Equal("tok", await api.GetToken(app, "r", "code", "verifier"), "token");
         Check(forms.Last().Contains("code_verifier=verifier") && forms.Last().Contains("grant_type=authorization_code"), "token form");
-        var latest = await api.Latest();
-        Equal("post 1", PostText.FromHtml(latest[0].Content), "latest");
-        Equal("4,3,2", string.Join(",", (await api.Newer("1")).Select(s => s.Id)), "newer pages stay newest first");
-        Equal(0, (await api.Older("1")).Count, "older");
+        var home = new Timeline("home", "Home");
+        await home.Load(api, "9");
+        Equal("post 1", PostText.FromHtml(home.All[0].Status.Content), "latest");
+        await home.Load(api, "9");
+        Equal("4,3,2,1", string.Join(",", home.All.Select(i => i.Id)), "newer pages stay newest first");
+        Equal(0, (await home.LoadOlder(api)).Count, "older");
+        await api.Publish("Hi & bye", "5", "cw", "private", new[] { "m1" }, "key");
+        Equal("status=Hi%20%26%20bye&visibility=private&in_reply_to_id=5&spoiler_text=cw&media_ids[]=m1", forms.Last(), "publish");
+        var file = Path.GetTempFileName() + ".png";
+        File.WriteAllText(file, "x");
+        Equal("m1", await api.Upload(file, "a dog"), "upload");
+        Check(forms.Last().Contains("a dog") && forms.Last().Contains("image/png"), "upload form");
+        try { await api.Get("https://elsewhere.example/steal"); Check(false, "token kept home"); }
+        catch (MastodonException) { Check(true, "token kept home"); }
         try { await api.Me(); Check(false, "401 should throw"); }
         catch (MastodonException ex) { Equal(401, ex.Code, "401"); }
         server.Stop();

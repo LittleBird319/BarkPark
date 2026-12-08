@@ -72,8 +72,7 @@ namespace BarkPark
                     var stream = client.GetStream();
                     var reader = new StreamReader(stream, Encoding.ASCII);
                     var requestLine = await reader.ReadLineAsync().ConfigureAwait(false);
-                    string line;
-                    while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync().ConfigureAwait(false))) { }
+                    while (!string.IsNullOrEmpty(await reader.ReadLineAsync().ConfigureAwait(false))) { }
                     var query = Query(requestLine);
                     string got;
                     bool ours = query.TryGetValue("state", out got) && got == state;

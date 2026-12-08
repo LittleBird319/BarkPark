@@ -1,0 +1,257 @@
+// Bark Park - doing things: posting, people, hashtags, lists, search, attachments, updates.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    partial class MainForm
+    {
+        Item Selected { get { return _list.SelectedItem as Item; } }
+
+        bool Ready()
+        {
+            if (_api != null && _me != null) return true;
+            Speech.Say(S.NotSignedIn);
+            return false;
+        }
+
+        Status SelectedPost()
+        {
+            if (!Ready()) return null;
+            var post = Selected == null ? null : Selected.Post;
+            if (post == null) Speech.Say(S.NoPost);
+            return post;
+        }
+
+        // ---- posting ----
+
+        string DefaultVisibility { get { return _me.Source == null || _me.Source.Privacy == null ? "public" : _me.Source.Privacy; } }
+
+        void Compose(string title, string replyTo, string start, string warning, string visibility)
+        {
+            using (var d = new ComposeDialog(_api, _limit, title, replyTo, start, warning, visibility))
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+            Sounds.Play("sent");
+            Speech.Say(S.Posted);
+        }
+
+        void NewPost()
+        {
+            if (Ready()) Compose(S.NewPostTitle, null, "", "", DefaultVisibility);
+        }
+
+        void Reply()
+        {
+            var post = SelectedPost();
+            if (post == null) return;
+            // Everyone in the conversation, except you.
+            var names = new List<string> { post.Account.Acct };
+            if (post.Mentions != null) names.AddRange(post.Mentions.Select(m => m.Acct));
+            var start = string.Join("", names.Distinct().Where(n => n != _me.Acct).Select(n => "@" + n + " "));
+            Compose(S.ReplyTitle(post.Account.Name), post.Id, start, post.SpoilerText, post.Visibility ?? DefaultVisibility);
+        }
+
+        async void Toggle(string what)
+        {
+            var post = SelectedPost();
+            if (post == null) return;
+            bool on = what == "reblog" ? post.Boosted : what == "favourite" ? post.Favorited : post.Bookmarked;
+            var api = _api;
+            try
+            {
+                await api.Post("/api/v1/statuses/" + Uri.EscapeDataString(post.Id) + "/" + (on ? "un" : "") + what);
+                if (what == "reblog") { post.Boosted = !on; Speech.Say(on ? S.Unboosted : S.BoostedNow); }
+                else if (what == "favourite") { post.Favorited = !on; Speech.Say(on ? S.Unfavorited : S.FavoritedNow); }
+                else { post.Bookmarked = !on; Speech.Say(on ? S.Unbookmarked : S.BookmarkedNow); }
+                if (!on && what == "reblog") Sounds.Play("boost");
+                if (!on && what == "favourite") Sounds.Play("favorite");
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        void Thread_()
+        {
+            var post = SelectedPost();
+            if (post != null) Open("thread:" + post.Id, S.ThreadBuffer + ": " + post.Account.Name);
+        }
+
+        // ---- people ----
+
+        async void Person()
+        {
+            if (!Ready()) return;
+            var item = Selected;
+            var people = new List<Account>();
+            if (item != null)
+            {
+                if (item.Person != null) people.Add(item.Person);
+                if (item.Status != null && item.Status.Reblog != null) people.Add(item.Status.Account);
+            }
+            if (people.Count == 0) { Speech.Say(S.NoPost); return; }
+            int which = people.Count == 1 ? 0 : Ask.Choose(this, S.PersonWhich, people.Select(a => a.Name + " (@" + a.Acct + ")").ToList());
+            if (which < 0) return;
+            var who = people[which];
+            var api = _api;
+            try
+            {
+                var id = Uri.EscapeDataString(who.Id);
+                var relations = await api.Get<List<Relationship>>("/api/v1/accounts/relationships?id[]=" + id);
+                var r = relations.FirstOrDefault() ?? new Relationship();
+                var follow = r.Following || r.Requested ? S.PersonUnfollow : S.PersonFollow;
+                var mute = r.Muting ? S.PersonUnmute : S.PersonMute;
+                var block = r.Blocking ? S.PersonUnblock : S.PersonBlock;
+                var choices = new List<string> { S.PersonPosts, S.PersonFollowing, S.PersonFollowers };
+                if (who.Id != _me.Id) choices.AddRange(new[] { follow, mute, block });
+                var title = who.Name + (r.FollowedBy ? ". " + S.FollowsYou(who.Name) : "");
+                int choice = Ask.Choose(this, title, choices);
+                if (choice < 0 || api != _api) return;
+                if (choice == 0) Open("user:" + who.Id, S.PostsOf(who.Name));
+                else if (choice == 1) Open("following:" + who.Id, S.FollowingOf(who.Name));
+                else if (choice == 2) Open("followers:" + who.Id, S.FollowersOf(who.Name));
+                else
+                {
+                    var word = choices[choice];
+                    if (word == S.PersonBlock && MessageBox.Show(this, S.BlockQuestion(who.Name), S.AppName, MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    await api.Post("/api/v1/accounts/" + id + "/" + word.ToLowerInvariant());
+                    Speech.Say(S.Done(word, who.Name));
+                }
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        // ---- hashtags, lists, search ----
+
+        void OpenTag(string name) { Open("tag:" + name.ToLowerInvariant(), "#" + name); }
+
+        void Hashtags()
+        {
+            if (!Ready()) return;
+            var item = Selected;
+            var tags = new List<string>();
+            if (item != null && item.Tag != null) tags.Add(item.Tag.Name);
+            if (item != null && item.Post != null && item.Post.Tags != null) tags.AddRange(item.Post.Tags.Select(t => t.Name));
+            string name = null;
+            if (tags.Count > 0)
+            {
+                int i = Ask.Choose(this, S.HashtagTitle, tags.Select(t => "#" + t).Concat(new[] { S.TypeHashtag }).ToList());
+                if (i < 0) return;
+                if (i < tags.Count) name = tags[i];
+            }
+            if (name == null) name = Ask.Words(this, S.HashtagTitle, S.HashtagPrompt);
+            if (name != null) TagActions(name.TrimStart('#'), new[] { S.TagFollow, S.TagOpen, S.TagUnfollow });
+        }
+
+        async void TagActions(string name, string[] choices)
+        {
+            if (name.Length == 0) return;
+            int i = Ask.Choose(this, "#" + name, choices);
+            if (i < 0) return;
+            var choice = choices[i];
+            if (choice == S.TagOpen) { OpenTag(name); return; }
+            try
+            {
+                bool follow = choice == S.TagFollow;
+                await _api.Post("/api/v1/tags/" + Uri.EscapeDataString(name) + (follow ? "/follow" : "/unfollow"));
+                Speech.Say(S.Done(follow ? S.PersonFollow : S.PersonUnfollow, "#" + name));
+                if (follow) OpenTag(name);
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        async void FollowedTags()
+        {
+            if (!Ready()) return;
+            try
+            {
+                var tags = await _api.Get<List<Tag>>("/api/v1/followed_tags?limit=200");
+                if (tags.Count == 0) { Speech.Say(S.NoFollowedTags); return; }
+                int i = Ask.Choose(this, S.HashtagTitle, tags.Select(t => "#" + t.Name).ToList());
+                if (i >= 0) TagActions(tags[i].Name, new[] { S.TagOpen, S.TagUnfollow });
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        async void Lists()
+        {
+            if (!Ready()) return;
+            try
+            {
+                var lists = await _api.Get<List<UserList>>("/api/v1/lists");
+                if (lists.Count == 0) { Speech.Say(S.NoLists); return; }
+                int i = Ask.Choose(this, S.ListsTitle, lists.Select(l => l.Title).ToList());
+                if (i >= 0) Open("list:" + lists[i].Id, lists[i].Title);
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        void Search()
+        {
+            if (!Ready()) return;
+            using (var d = new SearchDialog())
+                if (d.ShowDialog(this) == DialogResult.OK && d.Words.Length > 0)
+                    Open("search:" + d.Kind + ":" + d.Words, S.SearchBuffer(d.Words));
+        }
+
+        // ---- looking and listening ----
+
+        void ShowMedia()
+        {
+            var post = SelectedPost();
+            if (post == null) return;
+            if (post.Attachments == null || post.Attachments.Count == 0) { Speech.Say(S.NoMedia); return; }
+            try { using (var d = new MediaDialog(post.Attachments)) d.ShowDialog(this); }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        void OpenInBrowser()
+        {
+            var item = Selected;
+            if (item == null) { Speech.Say(S.NoPost); return; }
+            var url = item.Tag != null ? item.Tag.Url : item.Post != null ? item.Post.Url : item.Person == null ? null : item.Person.Url;
+            // Only web addresses are opened, whatever a server sends.
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return;
+            try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        void OpenSoundFolder()
+        {
+            try
+            {
+                Sounds.MakeFolder();
+                Process.Start(new ProcessStartInfo(Sounds.Folder) { UseShellExecute = true });
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        // ---- updates ----
+
+        async Task CheckUpdate(bool asked)
+        {
+            try
+            {
+                var info = await Updater.Check();
+                if (info == null || !Updater.IsNewer(info.Version, Mastodon.Version))
+                {
+                    if (asked) MessageBox.Show(this, info == null ? S.NoReleases : S.UpToDate, S.AppName);
+                    return;
+                }
+                if (MessageBox.Show(this, S.UpdateQuestion(info.Version), S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                Speech.Say(S.Downloading);
+                await Updater.Install(info);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                if (asked) MessageBox.Show(this, S.UpdateFailed + ex.Message, S.AppName);
+            }
+        }
+    }
+}

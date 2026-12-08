@@ -1,4 +1,4 @@
-// Bark Park - the parts of Mastodon's answers that Bark Park uses.
+// Bark Park - the parts of Mastodon's answers that Bark Park uses, and what it remembers.
 
 using System.Collections.Generic;
 using System.Runtime.Serialization;
@@ -12,15 +12,46 @@ namespace BarkPark
         [DataMember(Name = "acct")] public string Acct;
         [DataMember(Name = "username")] public string Username;
         [DataMember(Name = "display_name")] public string DisplayName;
+        [DataMember(Name = "note")] public string Note;
+        [DataMember(Name = "url")] public string Url;
+        [DataMember(Name = "followers_count")] public long Followers;
+        [DataMember(Name = "following_count")] public long Following;
+        [DataMember(Name = "statuses_count")] public long Posts;
+
+        /// <summary>Only filled in for your own account.</summary>
+        [DataMember(Name = "source")] public AccountSource Source;
 
         public string Name { get { return string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName.Trim(); } }
     }
 
     [DataContract]
+    public class AccountSource
+    {
+        [DataMember(Name = "privacy")] public string Privacy;
+    }
+
+    [DataContract]
     public class Media
     {
+        [DataMember(Name = "id")] public string Id;
         [DataMember(Name = "type")] public string Type;
+        [DataMember(Name = "url")] public string Url;
+        [DataMember(Name = "remote_url")] public string RemoteUrl;
+        [DataMember(Name = "preview_url")] public string PreviewUrl;
         [DataMember(Name = "description")] public string Description;
+    }
+
+    [DataContract]
+    public class Mention
+    {
+        [DataMember(Name = "acct")] public string Acct;
+    }
+
+    [DataContract]
+    public class Tag
+    {
+        [DataMember(Name = "name")] public string Name;
+        [DataMember(Name = "url")] public string Url;
     }
 
     [DataContract]
@@ -34,6 +65,81 @@ namespace BarkPark
         [DataMember(Name = "url")] public string Url;
         [DataMember(Name = "reblog")] public Status Reblog;
         [DataMember(Name = "media_attachments")] public List<Media> Attachments;
+        [DataMember(Name = "visibility")] public string Visibility;
+        [DataMember(Name = "sensitive")] public bool Sensitive;
+        [DataMember(Name = "in_reply_to_id")] public string InReplyTo;
+        [DataMember(Name = "mentions")] public List<Mention> Mentions;
+        [DataMember(Name = "tags")] public List<Tag> Tags;
+        [DataMember(Name = "favourited")] public bool Favorited;
+        [DataMember(Name = "reblogged")] public bool Boosted;
+        [DataMember(Name = "bookmarked")] public bool Bookmarked;
+    }
+
+    [DataContract]
+    public class Notification
+    {
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "type")] public string Type;
+        [DataMember(Name = "created_at")] public string CreatedAt;
+        [DataMember(Name = "account")] public Account Account;
+        [DataMember(Name = "status")] public Status Status;
+    }
+
+    [DataContract]
+    public class Conversation
+    {
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "last_status")] public Status LastStatus;
+    }
+
+    [DataContract]
+    public class UserList
+    {
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "title")] public string Title;
+    }
+
+    [DataContract]
+    public class SearchResult
+    {
+        [DataMember(Name = "accounts")] public List<Account> Accounts;
+        [DataMember(Name = "statuses")] public List<Status> Statuses;
+        [DataMember(Name = "hashtags")] public List<Tag> Hashtags;
+    }
+
+    [DataContract]
+    public class Context
+    {
+        [DataMember(Name = "ancestors")] public List<Status> Ancestors;
+        [DataMember(Name = "descendants")] public List<Status> Descendants;
+    }
+
+    [DataContract]
+    public class Relationship
+    {
+        [DataMember(Name = "following")] public bool Following;
+        [DataMember(Name = "requested")] public bool Requested;
+        [DataMember(Name = "followed_by")] public bool FollowedBy;
+        [DataMember(Name = "muting")] public bool Muting;
+        [DataMember(Name = "blocking")] public bool Blocking;
+    }
+
+    [DataContract]
+    public class InstanceInfo
+    {
+        [DataMember(Name = "configuration")] public InstanceConfiguration Configuration;
+    }
+
+    [DataContract]
+    public class InstanceConfiguration
+    {
+        [DataMember(Name = "statuses")] public StatusLimits Statuses;
+    }
+
+    [DataContract]
+    public class StatusLimits
+    {
+        [DataMember(Name = "max_characters")] public int MaxCharacters;
     }
 
     [DataContract]
@@ -49,12 +155,37 @@ namespace BarkPark
         [DataMember(Name = "access_token")] public string AccessToken;
     }
 
-    /// <summary>The user's choices.</summary>
+    [DataContract]
+    public class Filter
+    {
+        [DataMember] public int Type;     // a FilterType
+        [DataMember] public string Value;
+    }
+
+    [DataContract]
+    public class BufferName
+    {
+        [DataMember] public string Key;
+        [DataMember] public string Title;
+    }
+
+    /// <summary>The user's choices. Everything is "off" or empty until chosen, so the defaults are the usual ones.</summary>
     [DataContract]
     public class Settings
     {
         [DataMember] public bool NewestAtBottom;   // false: newest on top
         [DataMember] public int Times;             // a TimeStyle; 0: how long ago
+        [DataMember] public bool NoAutoFetch;
+        [DataMember] public bool Fun;
+        [DataMember] public bool NoSounds;
+        [DataMember] public bool NoPictures;
+        [DataMember] public bool CheckUpdatesAtStart;
+        [DataMember] public List<BufferName> Buffers;
+        [DataMember] public List<string> AutoRead;
+        [DataMember] public List<Filter> Filters;
+        [DataMember] public bool HideBoosts;
+        [DataMember] public bool HideReplies;
+        [DataMember] public bool HideNoDescription;
     }
 
     /// <summary>What Bark Park remembers about the signed-in account.</summary>

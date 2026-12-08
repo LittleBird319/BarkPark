@@ -23,9 +23,6 @@ namespace BarkPark
     public class Mastodon
     {
         public const string Scopes = "read write follow";
-        const int PageSize = 40;
-        const int MostPages = 5;
-
         readonly HttpClient _http;
         public readonly string BaseUrl;
 
@@ -33,13 +30,13 @@ namespace BarkPark
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             BaseUrl = baseUrl.TrimEnd('/');
-            _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            _http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BarkPark/" + Version);
             if (!string.IsNullOrEmpty(token))
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "0.3";
+        public const string Version = "0.4";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".
@@ -59,7 +56,7 @@ namespace BarkPark
             return "https://" + t;
         }
 
-        static T Read<T>(byte[] json)
+        public static T Read<T>(byte[] json)
         {
             try
             {
@@ -69,10 +66,21 @@ namespace BarkPark
             catch (System.Runtime.Serialization.SerializationException) { throw new MastodonException(S.Unreadable, 0); }
         }
 
-        async Task<byte[]> Send(HttpMethod method, string path, Dictionary<string, string> form)
+        /// <summary>One answer, with the addresses of the older and newer pages if the server gave them.</summary>
+        public class Page
         {
-            var request = new HttpRequestMessage(method, BaseUrl + path);
-            if (form != null) request.Content = new FormUrlEncodedContent(form);
+            public byte[] Body;
+            public string Older, Newer;
+        }
+
+        async Task<Page> Request(HttpMethod method, string address, HttpContent content, string idempotency)
+        {
+            // The sign-in token is only ever sent to your own server.
+            if (address.StartsWith("/")) address = BaseUrl + address;
+            else if (!address.StartsWith(BaseUrl + "/", StringComparison.OrdinalIgnoreCase)) throw new MastodonException(S.Unreadable, 0);
+            var request = new HttpRequestMessage(method, address);
+            if (content != null) request.Content = content;
+            if (idempotency != null) request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotency);
             HttpResponseMessage reply;
             try { reply = await _http.SendAsync(request).ConfigureAwait(false); }
             catch (TaskCanceledException) { throw new MastodonException(S.NoAnswer, 0); }
@@ -86,8 +94,114 @@ namespace BarkPark
                 int code = (int)reply.StatusCode;
                 if (code == 401) throw new MastodonException(S.SessionEnded, code);
                 if (code == 429) throw new MastodonException(S.TooMany, code);
-                if (code < 200 || code > 299) throw new MastodonException(S.ServerSaid(code), code);
-                return await reply.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                var body = await reply.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                if (code < 200 || code > 299) throw new MastodonException(S.ServerSaid(code) + Reason(body), code);
+                var page = new Page { Body = body };
+                IEnumerable<string> links;
+                if (reply.Headers.TryGetValues("Link", out links)) ReadLinks(string.Join(",", links), page);
+                if (code == 206) page.Older = "processing";
+                return page;
+            }
+        }
+
+        [System.Runtime.Serialization.DataContract]
+        class Problem { [System.Runtime.Serialization.DataMember(Name = "error")] public string Error = null; }
+
+        static string Reason(byte[] body)
+        {
+            try { var p = Read<Problem>(body); return string.IsNullOrEmpty(p.Error) ? "" : " " + p.Error; }
+            catch (Exception) { return ""; }
+        }
+
+        public static void ReadLinks(string header, Page page)
+        {
+            foreach (Match m in Regex.Matches(header, @"<([^>]*)>;\s*rel=""(next|prev)"""))
+            {
+                if (m.Groups[2].Value == "next") page.Older = m.Groups[1].Value;
+                else page.Newer = m.Groups[1].Value;
+            }
+        }
+
+        static HttpContent Form(Dictionary<string, string> form) { return new FormUrlEncodedContent(form); }
+
+        public Task<Page> Get(string address) { return Request(HttpMethod.Get, address, null, null); }
+
+        public async Task<T> Get<T>(string path) { return Read<T>((await Get(path).ConfigureAwait(false)).Body); }
+
+        public async Task<byte[]> Post(string path, Dictionary<string, string> form = null)
+        {
+            return (await Request(HttpMethod.Post, path, form == null ? null : Form(form), null).ConfigureAwait(false)).Body;
+        }
+
+        async Task<byte[]> Send(HttpMethod method, string path, Dictionary<string, string> form)
+        {
+            return (await Request(method, path, form == null ? null : Form(form), null).ConfigureAwait(false)).Body;
+        }
+
+        /// <summary>A new post or reply. The same key twice never posts twice.</summary>
+        public async Task<Status> Publish(string text, string replyTo, string warning, string visibility, IList<string> mediaIds, string key)
+        {
+            var parts = new List<string> { "status=" + Escape(text), "visibility=" + Escape(visibility) };
+            if (!string.IsNullOrEmpty(replyTo)) parts.Add("in_reply_to_id=" + Escape(replyTo));
+            if (!string.IsNullOrEmpty(warning)) parts.Add("spoiler_text=" + Escape(warning));
+            if (mediaIds != null) foreach (var id in mediaIds) parts.Add("media_ids[]=" + Escape(id));
+            var body = new StringContent(string.Join("&", parts), Encoding.UTF8, "application/x-www-form-urlencoded");
+            return Read<Status>((await Request(HttpMethod.Post, "/api/v1/statuses", body, key).ConfigureAwait(false)).Body);
+        }
+
+        // Uri.EscapeDataString has a length limit, so long text is escaped in pieces.
+        static string Escape(string s)
+        {
+            var b = new StringBuilder();
+            for (int i = 0; i < s.Length; )
+            {
+                int n = Math.Min(1000, s.Length - i);
+                if (char.IsHighSurrogate(s[i + n - 1]) && i + n < s.Length) n++;
+                b.Append(Uri.EscapeDataString(s.Substring(i, n)));
+                i += n;
+            }
+            return b.ToString();
+        }
+
+        /// <summary>Uploads a picture, sound or video and waits until the server has it ready.</summary>
+        public async Task<string> Upload(string file, string description)
+        {
+            using (var form = new MultipartFormDataContent())
+            using (var stream = File.OpenRead(file))
+            {
+                var part = new StreamContent(stream);
+                part.Headers.ContentType = new MediaTypeHeaderValue(MimeType(file));
+                form.Add(part, "\"file\"", "\"upload" + Path.GetExtension(file).ToLowerInvariant() + "\"");
+                if (!string.IsNullOrEmpty(description)) form.Add(new StringContent(description, Encoding.UTF8), "\"description\"");
+                var media = Read<Media>((await Request(HttpMethod.Post, "/api/v2/media", form, null).ConfigureAwait(false)).Body);
+                // Sound and video are processed after upload: no address yet means not ready.
+                for (int i = 0; i < 120 && string.IsNullOrEmpty(media.Url); i++)
+                {
+                    await Task.Delay(1000).ConfigureAwait(false);
+                    var page = await Get("/api/v1/media/" + media.Id).ConfigureAwait(false);
+                    if (page.Older != "processing") break;
+                }
+                return media.Id;
+            }
+        }
+
+        public static string MimeType(string file)
+        {
+            switch (Path.GetExtension(file).ToLowerInvariant())
+            {
+                case ".jpg": case ".jpeg": return "image/jpeg";
+                case ".png": return "image/png";
+                case ".gif": return "image/gif";
+                case ".webp": return "image/webp";
+                case ".mp3": return "audio/mpeg";
+                case ".wav": return "audio/wav";
+                case ".ogg": case ".opus": return "audio/ogg";
+                case ".m4a": return "audio/mp4";
+                case ".flac": return "audio/flac";
+                case ".mp4": case ".m4v": return "video/mp4";
+                case ".mov": return "video/quicktime";
+                case ".webm": return "video/webm";
+                default: return "application/octet-stream";
             }
         }
 
@@ -141,34 +255,6 @@ namespace BarkPark
                 { { "client_id", s.ClientId }, { "client_secret", s.ClientSecret }, { "token", s.AccessToken } });
         }
 
-        public async Task<Account> Me()
-        {
-            return Read<Account>(await Send(HttpMethod.Get, "/api/v1/accounts/verify_credentials", null).ConfigureAwait(false));
-        }
-
-        async Task<List<Status>> Home(string extra)
-        {
-            return Read<List<Status>>(await Send(HttpMethod.Get, "/api/v1/timelines/home?limit=" + PageSize + extra, null).ConfigureAwait(false));
-        }
-
-        /// <summary>The newest posts, newest first.</summary>
-        public Task<List<Status>> Latest() { return Home(""); }
-
-        /// <summary>Posts older than the given one, newest first.</summary>
-        public Task<List<Status>> Older(string oldestId) { return Home("&max_id=" + Uri.EscapeDataString(oldestId)); }
-
-        /// <summary>Posts newer than the given one, newest first, a page at a time so none are skipped.</summary>
-        public async Task<List<Status>> Newer(string newestId)
-        {
-            var all = new List<Status>();
-            for (int i = 0; i < MostPages; i++)
-            {
-                var page = await Home("&min_id=" + Uri.EscapeDataString(newestId)).ConfigureAwait(false);
-                if (page.Count == 0) break;
-                all.InsertRange(0, page);
-                newestId = page[0].Id;
-            }
-            return all;
-        }
+        public Task<Account> Me() { return Get<Account>("/api/v1/accounts/verify_credentials"); }
     }
 }

@@ -7,20 +7,40 @@ namespace BarkPark
     {
         public const string AppName = "Bark Park";
 
+        /// <summary>Fun mode uses dog words.</summary>
+        public static bool Fun;
+        static string F(string plain, string fun) { return Fun ? fun : plain; }
+
         public static string Count(long n, string one, string many) { return n + " " + (n == 1 ? one : many); }
 
         public const string Welcome = "Welcome to Bark Park. You're not signed in. Press Control+N to sign in to Mastodon.";
-        public const string HomeList = "Home timeline";
         public const string PostText = "Full post";
+        public const string BufferList = "Buffers";
 
         public const string MenuAccount = "&Account";
         public const string MenuSignIn = "Sign &in...";
         public const string MenuSignOut = "Sign &out...";
         public const string MenuExit = "E&xit";
-        public const string MenuTimeline = "&Timeline";
-        public const string MenuRefresh = "&Fetch new posts";
-        public const string MenuOlder = "Load &older posts";
-        public const string MenuOpen = "Open post in &browser";
+        public const string MenuPost = "&Post";
+        public static string MenuNew { get { return F("&New post...", "&New bark..."); } }
+        public const string MenuReply = "&Reply...";
+        public static string MenuBoost { get { return F("&Boost or undo", "&Howl (boost) or undo"); } }
+        public static string MenuFavorite { get { return F("&Favorite or undo", "&Pawprint (favorite) or undo"); } }
+        public const string MenuBookmark = "Book&mark or undo";
+        public const string MenuThread = "Show &conversation";
+        public const string MenuPerson = "&About this person...";
+        public const string MenuHashtag = "Follow or open a &hashtag...";
+        public const string MenuMedia = "Play or &view attachments...";
+        public const string MenuOpen = "Open in &web browser";
+        public const string MenuBuffers = "&Buffers";
+        public static string MenuRefresh { get { return F("&Get new posts", "&Fetch new posts"); } }
+        public const string MenuOlder = "Load &older";
+        public const string MenuAutoRead = "&Auto-read this buffer";
+        public const string MenuDismiss = "&Dismiss this buffer";
+        public const string MenuClear = "&Clear this buffer";
+        public const string MenuLists = "Open a &list...";
+        public const string MenuFollowedTags = "Followed hash&tags...";
+        public static string MenuSearch { get { return F("&Search...", "&Sniff out (search)..."); } }
         public const string MenuView = "&View";
         public const string MenuNewestTop = "Newest posts on &top";
         public const string MenuNewestBottom = "Newest posts at the &bottom";
@@ -32,9 +52,150 @@ namespace BarkPark
         public const string NowTimeAgo = "Posts now show relative time.";
         public const string NowTimeClock = "Posts now show clock time and date.";
         public const string NowTimeBoth = "Posts now show both clock time and relative time.";
+        public const string MenuOptions = "&Options";
+        public const string MenuFilters = "&Filters...";
+        public const string MenuAutoFetch = "Get new posts &automatically";
+        public const string MenuFun = "F&un mode (dog words)";
+        public const string MenuSounds = "&Sounds";
+        public const string MenuSoundFolder = "Open my sounds f&older";
+        public const string MenuPictures = "Show &pictures";
+        public const string MenuCheckAtStart = "Check for updates when Bar&k Park opens";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";
+        public const string MenuUpdate = "Check for &updates";
         public const string MenuAbout = "&About Bark Park";
+        public static string On(string what) { return what + " on."; }
+        public static string Off(string what) { return what + " off."; }
+
+        public static string BufferTitle(string kind)
+        {
+            switch (kind)
+            {
+                case "home": return F("Home", "Home yard");
+                case "mentions": return F("Mentions", "Barks at you");
+                case "notifications": return "Notifications";
+                case "messages": return F("Direct messages", "Whispers (direct messages)");
+                case "local": return F("Local", "Neighborhood (local)");
+                case "federated": return F("Federated", "Whole park (federated)");
+                case "favorites": return F("Favorites", "Pawprints (favorites)");
+                case "bookmarks": return F("Bookmarks", "Buried bones (bookmarks)");
+                case "sent": return F("Sent", "My barks (sent)");
+                case "following": return F("Following", "Your Pack (following)");
+                case "followers": return F("Followers", "Pack Members (followers)");
+                default: return kind;
+            }
+        }
+        public static string SwitchedTo(string title, int count) { return title + ", " + Count(count, "item", "items") + "."; }
+        public static string Dismissed(string title) { return title + " dismissed."; }
+        public const string CannotDismissHome = "Home stays open.";
+        public static string Cleared(string title) { return title + " cleared."; }
+
+        public static string Happened(string type)
+        {
+            switch (type)
+            {
+                case "mention": return F("mentioned you", "barked at you");
+                case "reblog": return F("boosted your post", "howled your bark");
+                case "favourite": return F("favorited your post", "left a pawprint on your post");
+                case "follow": return F("followed you", "joined your pack");
+                case "follow_request": return "asked to follow you";
+                case "poll": return "has a poll that ended";
+                case "update": return "edited a post";
+                case "status": return "posted";
+                default: return "sent a notification";
+            }
+        }
+
+        public const string NewPostTitle = "New post";
+        public static string ReplyTitle(string who) { return "Reply to " + who; }
+        public const string PostLabel = "&Message:";
+        public const string WarningLabel = "Content &warning (leave empty for none):";
+        public const string VisibilityLabel = "&Who can see it:";
+        public static readonly string[] Visibilities = { "Public", "Quiet public (not in public timelines)", "Followers only", "Only people mentioned (direct message)" };
+        public const string AttachmentsLabel = "Attach&ments:";
+        public const string AttachButton = "&Attach a file...";
+        public const string RemoveButton = "&Remove attachment";
+        public const string SendButton = "&Post";
+        public const string DescribePrompt = "Describe this file for people who can't see or hear it:";
+        public const string DiscardQuestion = "Throw away what you've written?";
+        public const string TooManyFiles = "A post can have up to 4 attachments.";
+        public const string NothingToPost = "Write something or attach a file first.";
+        public const string Posting = "Posting.";
+        public const string Posted = "Posted.";
+        public static string Characters(int n, int limit) { return n + " of " + Count(limit, "character", "characters"); }
+
+        public const string BoostedNow = "Boosted.";
+        public const string Unboosted = "Boost removed.";
+        public const string FavoritedNow = "Favorited.";
+        public const string Unfavorited = "Favorite removed.";
+        public const string BookmarkedNow = "Bookmarked.";
+        public const string Unbookmarked = "Bookmark removed.";
+
+        public const string PersonTitle = "About this person";
+        public const string PersonWhich = "Which person?";
+        public const string PersonPosts = "Read their posts";
+        public const string PersonFollowing = "See who they follow";
+        public const string PersonFollowers = "See their followers";
+        public const string PersonFollow = "Follow";
+        public const string PersonUnfollow = "Unfollow";
+        public const string PersonMute = "Mute";
+        public const string PersonUnmute = "Unmute";
+        public const string PersonBlock = "Block";
+        public const string PersonUnblock = "Unblock";
+        public static string Done(string what, string who) { return what + ": " + who + "."; }
+        public static string FollowsYou(string who) { return who + " follows you."; }
+        public static string BlockQuestion(string who) { return "Block " + who + "?"; }
+        public static string PostsOf(string who) { return "Posts by " + who; }
+        public static string FollowingOf(string who) { return "Followed by " + who; }
+        public static string FollowersOf(string who) { return "Followers of " + who; }
+
+        public const string HashtagTitle = "Hashtags";
+        public const string TypeHashtag = "Type a hashtag...";
+        public const string HashtagPrompt = "Hashtag:";
+        public const string TagOpen = "Open its posts";
+        public const string TagFollow = "Follow it and open its posts";
+        public const string TagUnfollow = "Unfollow it";
+        public const string NoFollowedTags = "You aren't following any hashtags. Press Control+H to follow one.";
+        public const string ListsTitle = "Your lists";
+        public const string NoLists = "You don't have any lists. You can make one on your server's website.";
+        public const string SearchTitle = "Search";
+        public const string SearchLabel = "Search &for:";
+        public const string SearchKindLabel = "&Kind:";
+        public static readonly string[] SearchKinds = { "People", "Hashtags", "Posts" };
+        public static string SearchBuffer(string q) { return "Search: " + q; }
+        public const string ThreadBuffer = "Conversation";
+
+        public const string FiltersTitle = "Filters";
+        public const string FiltersList = "&Hidden:";
+        public static readonly string[] FilterKinds = { "Word or phrase", "Hashtag", "Person", "Server" };
+        public const string FilterKindLabel = "&Kind:";
+        public const string FilterValueLabel = "&What to hide:";
+        public const string FilterAdd = "&Add";
+        public const string FilterRemove = "&Remove";
+        public const string HideBoosts = "Hide &boosts";
+        public const string HideReplies = "Hide re&plies";
+        public const string HideNoDescription = "Hide posts with media that has no &description";
+        public const string FilterBad = "Type what to hide first. For a server, type something like example.social.";
+
+        public const string MediaTitle = "Attachments";
+        public const string MediaList = "&Attachments:";
+        public const string PlayButton = "&Play or pause";
+        public const string BackButton = "&Back 10 seconds";
+        public const string AheadButton = "&Forward 10 seconds";
+        public const string CloseButton = "Close";
+        public const string NoMedia = "This post has no attachments.";
+        public const string MediaFailed = "That file couldn't be played here. Press the Open in browser button.";
+        public const string BrowserButton = "&Open in browser";
+        public const string VideoVolume = "Volume (0 to 100):";
+
+        public const string UpdateWrong = "The downloaded update didn't match, so nothing was installed.";
+        public static string UpdateQuestion(string v) { return "Bark Park " + v + " is available. Install it now? Bark Park will close and open again."; }
+        public const string UpToDate = "Bark Park is up to date.";
+        public const string NoReleases = "No updates have been published yet.";
+        public const string UpdateFailed = "The update check didn't work. ";
+        public const string Downloading = "Downloading the update.";
+        public const string NothingHere = "Nothing here.";
+        public static string AndMore(int n) { return "And " + n + " more."; }
 
         public const string SignInTitle = "Sign in to Mastodon";
         public const string ServerLabel = "Your Mastodon &server, for example mastodon.social:";
@@ -52,17 +213,16 @@ namespace BarkPark
         public const string SignedOut = "Signed out.";
         public static string SignedInAs(string who) { return "Signed in as " + who + "."; }
 
-        public const string Fetching = "Fetching your timeline.";
-        public const string Busy = "Still fetching. One moment.";
-        public const string NothingNew = "No new posts.";
-        public const string NoOlder = "No older posts.";
-        public const string Empty = "Your home timeline is empty.";
+        public static string Fetching { get { return F("Getting your timeline.", "Fetching your timeline."); } }
+        public const string Busy = "Still working. One moment.";
+        public static string NothingNew { get { return F("Nothing new.", "Nothing new. The park is quiet."); } }
+        public const string NoOlder = "Nothing older.";
         public const string NotSignedIn = "You're not signed in. Press Control+N to sign in.";
-        public const string NoPost = "No post is selected.";
-        public static string NewPosts(int n) { return Count(n, "new post", "new posts") + "."; }
-        public static string OlderPosts(int n) { return Count(n, "older post", "older posts") + " added."; }
-        public static string Loaded(int n) { return Count(n, "post", "posts") + "."; }
-        public const string FetchFailed = "Couldn't fetch posts. ";
+        public const string NoPost = "Select a post first.";
+        public static string NewItems(int n, string title) { return Count(n, "new item", "new items") + " in " + title + "."; }
+        public static string OlderItems(int n) { return Count(n, "older item", "older items") + " added."; }
+        public static string Loaded(int n) { return Count(n, "item", "items") + "."; }
+        public const string FetchFailed = "That didn't work. ";
         public const string SessionEnded = "The server no longer accepts this sign-in. Press Control+N to sign in again.";
         public const string NoAnswer = "The server didn't answer in time.";
         public const string TooMany = "The server says there have been too many requests. Wait a few minutes and try again.";
@@ -75,13 +235,25 @@ namespace BarkPark
         public const string NoDescription = "no description";
 
         public const string Keys =
-            "Up and Down arrows: move through posts.\r\n" +
+            "Reading:\r\n" +
+            "Up and Down arrows: move through the buffer. Left and Right arrows: change buffers.\r\n" +
             "Enter: read the full post. Escape: go back to the list.\r\n" +
-            "F5: fetch new posts.\r\n" +
-            "Control+O: load older posts.\r\n" +
-            "Control+Enter: open the post in your web browser.\r\n" +
-            "Control+N: sign in.\r\n" +
-            "F1: this list of keys.";
+            "Control+M: play or view attachments. Control+Enter: open in your web browser.\r\n" +
+            "\r\nPosting:\r\n" +
+            "Control+P: new post. Control+R: reply.\r\n" +
+            "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
+            "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +
+            "\r\nPeople and topics:\r\n" +
+            "Control+I: about this person (their posts, follow, mute, block).\r\n" +
+            "Control+T: show the conversation. Control+H: hashtags. Control+F: search.\r\n" +
+            "\r\nBuffers:\r\n" +
+            "Control+1 Home, 2 Mentions, 3 Notifications, 4 Direct messages, 5 Local,\r\n" +
+            "6 Federated, 7 Favorites, 8 Bookmarks, 9 Sent.\r\n" +
+            "Control+Shift+1: Following. Control+Shift+2: Followers.\r\n" +
+            "F5: get new posts. Control+O: load older.\r\n" +
+            "Control+A: turn auto-read on or off for this buffer.\r\n" +
+            "Control+W: dismiss this buffer. Control+Delete: clear it.\r\n" +
+            "\r\nControl+N: sign in. F1: this list of keys.";
 
         public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon client for everyone."; }
         public static string Crash(string message) { return "Something went wrong. " + message; }

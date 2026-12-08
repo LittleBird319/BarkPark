@@ -2,22 +2,17 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
-## Version 0.3
+## Version 0.4
 
-- Sign in to your Mastodon server (you type your password on the server's own web page, never in Bark Park).
-- Read your home timeline.
-- Choose in the View menu how times are shown: relative (the default), clock time and date, or both.
-- Choose in the View menu whether the newest posts are on top (the default) or at the bottom.
+- Post, reply, boost, favorite and bookmark, with content warnings, visibility and attachments.
+- Buffers: Home, Mentions, Notifications, Direct messages, Local, Federated, Favorites, Bookmarks, Sent,
+  Following, Followers, lists, hashtags, people, conversations and search.
+- Filters for words, hashtags, people, servers, boosts, replies and media with no description.
+- Auto-read for chosen buffers. Fun mode with dog words. Your own sounds. Pictures and a media player.
+- Newest on top or bottom; relative time, clock time, or both.
+- Check for updates from the Help menu.
 
-## Keys
-
-- Up and Down arrows: move through posts.
-- Enter: read the full post. Escape: go back to the list.
-- F5: fetch new posts.
-- Control+O: load older posts.
-- Control+Enter: open the post in your web browser.
-- Control+N: sign in.
-- F1: list of keys.
+Press F1 in Bark Park for the list of keys.
 
 ## Building
 

@@ -1,0 +1,191 @@
+// Bark Park - small windows: ask for words, choose from a list, search, and filters.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    /// <summary>A plain dialog laid out top to bottom, with standard controls that screen readers know.</summary>
+    class Dialog : Form
+    {
+        protected readonly TableLayoutPanel Body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(12), AutoScroll = true };
+
+        public Dialog(string title, int width, int height)
+        {
+            Text = title;
+            Font = SystemFonts.MessageBoxFont;
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(width, height);
+            StartPosition = FormStartPosition.CenterParent;
+            MinimizeBox = false; MaximizeBox = false; ShowInTaskbar = false;
+            Body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            Controls.Add(Body);
+        }
+
+        protected T Add<T>(T c, string label = null) where T : Control
+        {
+            if (label != null)
+            {
+                Body.Controls.Add(new Label { Text = label, AutoSize = true });
+                c.AccessibleName = label.Replace("&", "").TrimEnd(':');
+            }
+            if (!(c is Button) && !(c is CheckBox)) c.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            Body.Controls.Add(c);
+            return c;
+        }
+
+        protected FlowLayoutPanel Buttons(params Button[] buttons)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true };
+            row.Controls.AddRange(buttons);
+            Body.Controls.Add(row);
+            return row;
+        }
+
+        protected static Button Button(string text, EventHandler click = null, DialogResult result = DialogResult.None)
+        {
+            var b = new Button { Text = text, AutoSize = true, DialogResult = result };
+            if (click != null) b.Click += click;
+            return b;
+        }
+    }
+
+    static class Ask
+    {
+        /// <summary>Asks for a line of words. Null if cancelled.</summary>
+        public static string Words(IWin32Window owner, string title, string label)
+        {
+            using (var d = new WordsDialog(title, label))
+                return d.ShowDialog(owner) == DialogResult.OK ? d.Value.Trim() : null;
+        }
+
+        /// <summary>A list to arrow through. Returns the position chosen, or -1.</summary>
+        public static int Choose(IWin32Window owner, string title, IList<string> choices)
+        {
+            using (var d = new ChooseDialog(title, choices))
+                return d.ShowDialog(owner) == DialogResult.OK ? d.Index : -1;
+        }
+
+        class WordsDialog : Dialog
+        {
+            readonly TextBox _box = new TextBox();
+            public string Value { get { return _box.Text; } }
+            public WordsDialog(string title, string label) : base(title, 440, 130)
+            {
+                Add(_box, label);
+                var ok = Button("OK", null, DialogResult.OK);
+                var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
+                Buttons(ok, cancel);
+                AcceptButton = ok; CancelButton = cancel;
+            }
+        }
+
+        class ChooseDialog : Dialog
+        {
+            readonly ListBox _list = new ListBox { Height = 200 };
+            public int Index { get { return _list.SelectedIndex; } }
+            public ChooseDialog(string title, IList<string> choices) : base(title, 440, 280)
+            {
+                foreach (var c in choices) _list.Items.Add(c);
+                if (choices.Count > 0) _list.SelectedIndex = 0;
+                _list.AccessibleName = title;
+                Add(_list);
+                var ok = Button("OK", null, DialogResult.OK);
+                var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
+                Buttons(ok, cancel);
+                AcceptButton = ok; CancelButton = cancel;
+                _list.DoubleClick += (s, e) => DialogResult = DialogResult.OK;
+            }
+        }
+    }
+
+    class SearchDialog : Dialog
+    {
+        readonly TextBox _words = new TextBox();
+        readonly ComboBox _kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        public string Words { get { return _words.Text.Trim(); } }
+        public string Kind { get { return new[] { "accounts", "hashtags", "statuses" }[_kind.SelectedIndex]; } }
+
+        public SearchDialog() : base(S.SearchTitle, 440, 180)
+        {
+            Add(_words, S.SearchLabel);
+            _kind.Items.AddRange(S.SearchKinds);
+            _kind.SelectedIndex = 0;
+            Add(_kind, S.SearchKindLabel);
+            var ok = Button("OK", null, DialogResult.OK);
+            var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
+            Buttons(ok, cancel);
+            AcceptButton = ok; CancelButton = cancel;
+        }
+    }
+
+    class FiltersDialog : Dialog
+    {
+        readonly Settings _s;
+        readonly ListBox _list = new ListBox { Height = 120 };
+        readonly ComboBox _kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly TextBox _value = new TextBox();
+
+        public FiltersDialog(Settings settings) : base(S.FiltersTitle, 480, 500)
+        {
+            _s = settings;
+            if (_s.Filters == null) _s.Filters = new List<Filter>();
+            Add(_list, S.FiltersList);
+            var remove = Button(S.FilterRemove, (s, e) => Remove());
+            Buttons(remove);
+            _kind.Items.AddRange(S.FilterKinds);
+            _kind.SelectedIndex = 0;
+            Add(_kind, S.FilterKindLabel);
+            Add(_value, S.FilterValueLabel);
+            var add = Button(S.FilterAdd, (s, e) => AddFilter());
+            Buttons(add);
+            Check(S.HideBoosts, _s.HideBoosts, v => _s.HideBoosts = v);
+            Check(S.HideReplies, _s.HideReplies, v => _s.HideReplies = v);
+            Check(S.HideNoDescription, _s.HideNoDescription, v => _s.HideNoDescription = v);
+            var close = Button(S.CloseButton, null, DialogResult.Cancel);
+            Buttons(close);
+            CancelButton = close;
+            _value.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddFilter(); } };
+            _list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) Remove(); };
+            Show_();
+        }
+
+        void Check(string text, bool on, Action<bool> set)
+        {
+            var box = new CheckBox { Text = text, Checked = on, AutoSize = true };
+            box.CheckedChanged += (s, e) => set(box.Checked);
+            Add(box);
+        }
+
+        void Show_()
+        {
+            int at = _list.SelectedIndex;
+            _list.Items.Clear();
+            foreach (var f in _s.Filters) _list.Items.Add(S.FilterKinds[f.Type] + ": " + f.Value);
+            if (_list.Items.Count > 0) _list.SelectedIndex = Math.Max(0, Math.Min(at, _list.Items.Count - 1));
+        }
+
+        void AddFilter()
+        {
+            var type = (FilterType)_kind.SelectedIndex;
+            var value = Filters.Tidy(type, _value.Text);
+            if (value.Length == 0) { MessageBox.Show(this, S.FilterBad, Text); return; }
+            _s.Filters.Add(new Filter { Type = (int)type, Value = value });
+            _value.Clear();
+            Show_();
+            _list.SelectedIndex = _list.Items.Count - 1;
+            Speech.Say(_list.Items[_list.SelectedIndex] + " added.");
+        }
+
+        void Remove()
+        {
+            if (_list.SelectedIndex < 0) return;
+            var gone = (string)_list.Items[_list.SelectedIndex];
+            _s.Filters.RemoveAt(_list.SelectedIndex);
+            Show_();
+            Speech.Say(gone + " removed.");
+        }
+    }
+}
