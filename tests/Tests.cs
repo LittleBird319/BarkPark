@@ -57,6 +57,17 @@ static class Tests
         Check(hidden.Contains("Content warning: spoilers") && !hidden.Contains("Look"), "content warning hides text");
         Check(PostText.Full(post, now).Contains("Look"), "full post shows text");
 
+        foreach (bool bottom in new[] { false, true })
+        {
+            var list = new List<object>();
+            Order.Add(list, new[] { 4, 3 }, false, bottom);
+            Order.Add(list, new[] { 6, 5 }, false, bottom);
+            Order.Add(list, new[] { 2, 1 }, true, bottom);
+            Equal(bottom ? "1,2,3,4,5,6" : "6,5,4,3,2,1", string.Join(",", list), "order, bottom=" + bottom);
+            Equal(6, list[Order.Newest(list.Count, bottom)], "newest");
+            Equal(1, list[Order.Oldest(list.Count, bottom)], "oldest");
+        }
+
         Server().Wait();
         SignInAnswer().Wait();
 

@@ -20,6 +20,8 @@ namespace BarkPark
         readonly ListBox _list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true, AccessibleName = S.HomeList };
         readonly TextBox _full = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, AccessibleName = S.PostText };
         readonly Label _status = new Label { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(4) };
+        readonly Settings _settings = Storage.LoadSettings();
+        ToolStripMenuItem _newestTop, _newestBottom;
         SignIn _signIn;
         Mastodon _api;
         bool _busy;
@@ -68,11 +70,45 @@ namespace BarkPark
             var open = Item(S.MenuOpen, Keys.None, () => OpenInBrowser());
             open.ShortcutKeyDisplayString = "Ctrl+Enter";
             timeline.DropDownItems.Add(open);
+            var view = new ToolStripMenuItem(S.MenuView);
+            _newestTop = Item(S.MenuNewestTop, Keys.None, () => SetOrder(false));
+            _newestBottom = Item(S.MenuNewestBottom, Keys.None, () => SetOrder(true));
+            view.DropDownItems.Add(_newestTop);
+            view.DropDownItems.Add(_newestBottom);
+            ShowOrderChoice();
             var help = new ToolStripMenuItem(S.MenuHelp);
             help.DropDownItems.Add(Item(S.MenuKeys, Keys.F1, () => MessageBox.Show(this, S.Keys, S.AppName)));
             help.DropDownItems.Add(Item(S.MenuAbout, Keys.None, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
-            menu.Items.AddRange(new ToolStripItem[] { account, timeline, help });
+            menu.Items.AddRange(new ToolStripItem[] { account, timeline, view, help });
             return menu;
+        }
+
+        void ShowOrderChoice()
+        {
+            _newestTop.Checked = !_settings.NewestAtBottom;
+            _newestBottom.Checked = _settings.NewestAtBottom;
+        }
+
+        /// <summary>Turns the list around if needed. You stay on the same post.</summary>
+        void SetOrder(bool newestAtBottom)
+        {
+            if (_settings.NewestAtBottom != newestAtBottom)
+            {
+                _settings.NewestAtBottom = newestAtBottom;
+                var selected = _list.SelectedItem;
+                var rows = new object[_list.Items.Count];
+                _list.Items.CopyTo(rows, 0);
+                Array.Reverse(rows);
+                _list.BeginUpdate();
+                _list.Items.Clear();
+                _list.Items.AddRange(rows);
+                _list.SelectedItem = selected;
+                _list.EndUpdate();
+            }
+            ShowOrderChoice();
+            Speech.Say(newestAtBottom ? S.NowNewestBottom : S.NowNewestTop);
+            try { Storage.SaveSettings(_settings); }
+            catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
         }
 
         static ToolStripMenuItem Item(string text, Keys keys, Action act)
@@ -167,19 +203,19 @@ namespace BarkPark
                 if (first) { older = false; Speech.Say(S.Fetching); }
                 List<Status> posts;
                 if (first) posts = await api.Latest();
-                else if (older) posts = await api.Older(((Row)_list.Items[_list.Items.Count - 1]).Post.Id);
-                else posts = await api.Newer(((Row)_list.Items[0]).Post.Id);
+                else if (older) posts = await api.Older(((Row)_list.Items[Order.Oldest(_list.Items.Count, _settings.NewestAtBottom)]).Post.Id);
+                else posts = await api.Newer(((Row)_list.Items[Order.Newest(_list.Items.Count, _settings.NewestAtBottom)]).Post.Id);
                 if (api != _api) return;   // signed out or switched while waiting
 
                 if (posts.Count == 0) { Speech.Say(first ? S.Empty : older ? S.NoOlder : S.NothingNew); return; }
+                var selected = _list.SelectedItem;
+                var rows = posts.ConvertAll(post => new Row { Post = post });
                 _list.BeginUpdate();
-                for (int i = 0; i < posts.Count; i++)
-                {
-                    var row = new Row { Post = posts[i] };
-                    if (older) _list.Items.Add(row); else _list.Items.Insert(i, row);
-                }
+                Order.Add(_list.Items, rows, older, _settings.NewestAtBottom);
+                // Stay on the same post; the first time, start on the newest one.
+                if (selected == null) _list.SelectedIndex = Order.Newest(_list.Items.Count, _settings.NewestAtBottom);
+                else if (_list.SelectedItem != selected) _list.SelectedItem = selected;
                 _list.EndUpdate();
-                if (_list.SelectedIndex < 0) _list.SelectedIndex = 0;
                 Speech.Say(first ? S.Loaded(posts.Count) : older ? S.OlderPosts(posts.Count) : S.NewPosts(posts.Count));
             }
             catch (MastodonException ex)

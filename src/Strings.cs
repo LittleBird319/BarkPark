@@ -21,6 +21,11 @@ namespace BarkPark
         public const string MenuRefresh = "&Fetch new posts";
         public const string MenuOlder = "Load &older posts";
         public const string MenuOpen = "Open post in &browser";
+        public const string MenuView = "&View";
+        public const string MenuNewestTop = "Newest posts on &top";
+        public const string MenuNewestBottom = "Newest posts at the &bottom";
+        public const string NowNewestTop = "Newest posts are now on top.";
+        public const string NowNewestBottom = "Newest posts are now at the bottom.";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";
         public const string MenuAbout = "&About Bark Park";

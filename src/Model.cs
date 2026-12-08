@@ -49,6 +49,13 @@ namespace BarkPark
         [DataMember(Name = "access_token")] public string AccessToken;
     }
 
+    /// <summary>The user's choices.</summary>
+    [DataContract]
+    public class Settings
+    {
+        [DataMember] public bool NewestAtBottom;   // false: newest on top
+    }
+
     /// <summary>What Bark Park remembers about the signed-in account.</summary>
     [DataContract]
     public class SignIn

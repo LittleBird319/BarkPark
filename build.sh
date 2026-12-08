@@ -7,7 +7,7 @@ R=/usr/lib/mono/4.8-api
 VERSION=$(sed -n 's/.*Version = "\([0-9.]*\)".*/\1/p' src/Mastodon.cs)
 mkdir -p build dist
 REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/System.Net.Http.dll -r:$R/System.Runtime.Serialization.dll -r:$R/System.Xml.dll -r:$R/System.Security.dll"
-mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs tests/Tests.cs
+mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Order.cs tests/Tests.cs
 mono build/tests.exe
 mcs -target:winexe -langversion:7 -optimize+ $REFS -r:$R/System.Windows.Forms.dll -r:$R/System.Drawing.dll -r:$R/Accessibility.dll \
   -out:"build/Bark Park.exe" src/*.cs

@@ -34,6 +34,25 @@ namespace BarkPark
             catch (Exception) { return null; }
         }
 
+        static string SettingsFile { get { return Path.Combine(Folder, "settings.json"); } }
+
+        public static Settings LoadSettings()
+        {
+            try
+            {
+                using (var f = File.OpenRead(SettingsFile))
+                    return (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(f);
+            }
+            catch (Exception) { return new Settings(); }
+        }
+
+        public static void SaveSettings(Settings s)
+        {
+            Directory.CreateDirectory(Folder);
+            using (var f = File.Create(SettingsFile))
+                new DataContractJsonSerializer(typeof(Settings)).WriteObject(f, s);
+        }
+
         public static void Forget()
         {
             try { File.Delete(File_); } catch (Exception) { }
