@@ -2,6 +2,10 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 0.6
+
+- Boosting a post now plays a real hound howl, which comes with Bark Park (public domain; see sounds/CREDITS.txt).
+
 ## Version 0.5
 
 - Post, reply, boost, favorite and bookmark, with content warnings, visibility and attachments.
