@@ -1,6 +1,7 @@
 // Bark Park - sounds. For each event the first of these is used: the file you picked in "Choose sounds",
-// a .wav with the event's name in your sounds folder, one that came with Bark Park, and last a suggestion
-// from the Media folder of Windows. Suggestions are only names: no sound files are copied or shared.
+// a .wav with the event's name in your sounds folder, a dog sound in the Media folder of Windows, one that
+// came with Bark Park (for boosts this comes before the Media folder), and last a standard Windows sound.
+// Media folder suggestions are only names: your files are never copied or shared.
 // Every sound goes along with words, so nothing is sound-only.
 
 using System;
@@ -50,12 +51,12 @@ namespace BarkPark
                 if (string.IsNullOrEmpty(chosen.File)) return null;
                 if (File.Exists(chosen.File)) return chosen.File;
             }
-            var places = new List<string>
-            {
-                Path.Combine(Folder, name + ".wav"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds", name + ".wav")
-            };
-            places.AddRange(Suggested[Array.IndexOf(Names, name)].Select(f => Path.Combine(WindowsMedia, f)));
+            var mine = Path.Combine(Folder, name + ".wav");
+            var included = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds", name + ".wav");
+            var media = Suggested[Array.IndexOf(Names, name)].Select(f => Path.Combine(WindowsMedia, f)).ToArray();
+            // A dog sound you already have beats the included one, except for boosts, which always howl.
+            var places = new List<string> { mine, media[0], included, media[1] };
+            if (name == "boost") places = new List<string> { mine, included, media[0], media[1] };
             return places.FirstOrDefault(File.Exists);
         }
 

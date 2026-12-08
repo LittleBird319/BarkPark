@@ -1,3 +1,10 @@
-boost.wav - a hound howling. Cut from "Hound Dog Baying and Howling" (R01-12) in the Internet Archive item
-Red_Library_Animals_Dogs, marked there as public domain (CC0 1.0).
+These sounds are short cuts from the Internet Archive item Red_Library_Animals_Dogs,
+marked there as public domain (CC0 1.0).
 https://archive.org/details/Red_Library_Animals_Dogs
+
+startup.wav  - Medium Dog Barks (R29-50)
+mention.wav  - Small Dog Barks (R29-52)
+message.wav  - Puppy Barking and Howling (R01-74)
+boost.wav    - Hound Dog Baying and Howling (R01-12)
+favorite.wav - Dog Panting (R01-19)
+error.wav    - Dog Whimpering (R01-13)

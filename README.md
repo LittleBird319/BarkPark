@@ -2,6 +2,11 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 0.7
+
+- Dog sounds now come with Bark Park for opening, mentions, direct messages, favorites and errors.
+  A dog sound you already have in your Windows Media folder is still used first.
+
 ## Version 0.6
 
 - Boosting a post now plays a real hound howl, which comes with Bark Park (public domain; see sounds/CREDITS.txt).
