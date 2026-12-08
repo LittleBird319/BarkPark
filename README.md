@@ -2,10 +2,11 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
-## Version 0.2
+## Version 0.3
 
 - Sign in to your Mastodon server (you type your password on the server's own web page, never in Bark Park).
 - Read your home timeline.
+- Choose in the View menu how times are shown: relative (the default), clock time and date, or both.
 - Choose in the View menu whether the newest posts are on top (the default) or at the bottom.
 
 ## Keys

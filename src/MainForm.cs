@@ -14,7 +14,8 @@ namespace BarkPark
         class Row
         {
             public Status Post;
-            public override string ToString() { return PostText.Line(Post, DateTime.UtcNow); }
+            public Settings Settings;
+            public override string ToString() { return PostText.Line(Post, DateTime.UtcNow, (TimeStyle)Settings.Times); }
         }
 
         readonly ListBox _list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true, AccessibleName = S.HomeList };
@@ -22,6 +23,7 @@ namespace BarkPark
         readonly Label _status = new Label { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(4) };
         readonly Settings _settings = Storage.LoadSettings();
         ToolStripMenuItem _newestTop, _newestBottom;
+        readonly ToolStripMenuItem[] _times = new ToolStripMenuItem[3];
         SignIn _signIn;
         Mastodon _api;
         bool _busy;
@@ -76,6 +78,12 @@ namespace BarkPark
             view.DropDownItems.Add(_newestTop);
             view.DropDownItems.Add(_newestBottom);
             ShowOrderChoice();
+            view.DropDownItems.Add(new ToolStripSeparator());
+            _times[0] = Item(S.MenuTimeAgo, Keys.None, () => SetTimes(TimeStyle.Ago));
+            _times[1] = Item(S.MenuTimeClock, Keys.None, () => SetTimes(TimeStyle.Clock));
+            _times[2] = Item(S.MenuTimeBoth, Keys.None, () => SetTimes(TimeStyle.Both));
+            view.DropDownItems.AddRange(_times);
+            ShowTimeChoice();
             var help = new ToolStripMenuItem(S.MenuHelp);
             help.DropDownItems.Add(Item(S.MenuKeys, Keys.F1, () => MessageBox.Show(this, S.Keys, S.AppName)));
             help.DropDownItems.Add(Item(S.MenuAbout, Keys.None, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
@@ -107,8 +115,45 @@ namespace BarkPark
             }
             ShowOrderChoice();
             Speech.Say(newestAtBottom ? S.NowNewestBottom : S.NowNewestTop);
+            SaveSettings();
+        }
+
+        void ShowTimeChoice()
+        {
+            for (int i = 0; i < _times.Length; i++) _times[i].Checked = i == _settings.Times;
+        }
+
+        void SetTimes(TimeStyle style)
+        {
+            _settings.Times = (int)style;
+            ShowTimeChoice();
+            Redraw();
+            Speech.Say(style == TimeStyle.Ago ? S.NowTimeAgo : style == TimeStyle.Clock ? S.NowTimeClock : S.NowTimeBoth);
+            SaveSettings();
+        }
+
+        void SaveSettings()
+        {
             try { Storage.SaveSettings(_settings); }
             catch (Exception ex) { MessageBox.Show(this, S.Crash(ex.Message), S.AppName); }
+        }
+
+        /// <summary>
+        /// Writes every line of the list again, so times are right. The list otherwise keeps the words
+        /// it was first given ("5 minutes ago" would never change). You stay on the same post.
+        /// </summary>
+        void Redraw()
+        {
+            if (_list.Items.Count == 0) return;
+            int selected = _list.SelectedIndex, top = _list.TopIndex;
+            var rows = new object[_list.Items.Count];
+            _list.Items.CopyTo(rows, 0);
+            _list.BeginUpdate();
+            _list.Items.Clear();
+            _list.Items.AddRange(rows);
+            _list.SelectedIndex = selected;
+            _list.TopIndex = top;
+            _list.EndUpdate();
         }
 
         static ToolStripMenuItem Item(string text, Keys keys, Action act)
@@ -144,7 +189,7 @@ namespace BarkPark
         void ShowSelected()
         {
             var row = _list.SelectedItem as Row;
-            _full.Text = row == null ? "" : PostText.Full(row.Post, DateTime.UtcNow);
+            _full.Text = row == null ? "" : PostText.Full(row.Post, DateTime.UtcNow, (TimeStyle)_settings.Times);
         }
 
         async void DoSignIn()
@@ -207,15 +252,18 @@ namespace BarkPark
                 else posts = await api.Newer(((Row)_list.Items[Order.Newest(_list.Items.Count, _settings.NewestAtBottom)]).Post.Id);
                 if (api != _api) return;   // signed out or switched while waiting
 
+                // Pressing F5 or Control+O also brings "how long ago" up to date.
+                if (posts.Count == 0 && (TimeStyle)_settings.Times != TimeStyle.Clock) Redraw();
                 if (posts.Count == 0) { Speech.Say(first ? S.Empty : older ? S.NoOlder : S.NothingNew); return; }
                 var selected = _list.SelectedItem;
-                var rows = posts.ConvertAll(post => new Row { Post = post });
+                var rows = posts.ConvertAll(post => new Row { Post = post, Settings = _settings });
                 _list.BeginUpdate();
                 Order.Add(_list.Items, rows, older, _settings.NewestAtBottom);
                 // Stay on the same post; the first time, start on the newest one.
                 if (selected == null) _list.SelectedIndex = Order.Newest(_list.Items.Count, _settings.NewestAtBottom);
                 else if (_list.SelectedItem != selected) _list.SelectedItem = selected;
                 _list.EndUpdate();
+                if (!first) Redraw();
                 Speech.Say(first ? S.Loaded(posts.Count) : older ? S.OlderPosts(posts.Count) : S.NewPosts(posts.Count));
             }
             catch (MastodonException ex)

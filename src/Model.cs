@@ -54,6 +54,7 @@ namespace BarkPark
     public class Settings
     {
         [DataMember] public bool NewestAtBottom;   // false: newest on top
+        [DataMember] public int Times;             // a TimeStyle; 0: how long ago
     }
 
     /// <summary>What Bark Park remembers about the signed-in account.</summary>

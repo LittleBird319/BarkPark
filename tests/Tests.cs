@@ -68,6 +68,16 @@ static class Tests
             Equal(1, list[Order.Oldest(list.Count, bottom)], "oldest");
         }
 
+        System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+        var noon = new DateTime(2026, 6, 10, 12, 0, 0, DateTimeKind.Local).ToUniversalTime();
+        Func<DateTime, string> at = local => local.ToUniversalTime().ToString("o");
+        var morning = at(new DateTime(2026, 6, 10, 8, 0, 0, DateTimeKind.Local));
+        Equal("4 hours ago", PostText.When(morning, noon, TimeStyle.Ago), "relative");
+        Equal("8:00 AM", PostText.When(morning, noon, TimeStyle.Clock), "today");
+        Equal("8:00 AM, 4 hours ago", PostText.When(morning, noon, TimeStyle.Both), "both");
+        Equal("June 9, 11:30 PM", PostText.When(at(new DateTime(2026, 6, 9, 23, 30, 0, DateTimeKind.Local)), noon, TimeStyle.Clock), "yesterday");
+        Equal("December 31, 2025, 11:30 PM", PostText.When(at(new DateTime(2025, 12, 31, 23, 30, 0, DateTimeKind.Local)), noon, TimeStyle.Both), "last year");
+
         Server().Wait();
         SignInAnswer().Wait();
 

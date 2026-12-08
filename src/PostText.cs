@@ -8,6 +8,9 @@ using System.Text.RegularExpressions;
 
 namespace BarkPark
 {
+    /// <summary>How the time of a post is told.</summary>
+    public enum TimeStyle { Ago, Clock, Both }
+
     public static class PostText
     {
         /// <summary>Mastodon sends posts as HTML. This keeps the words and the line breaks.</summary>
@@ -29,14 +32,41 @@ namespace BarkPark
         public static string Age(string createdAt, DateTime nowUtc)
         {
             DateTime when;
-            if (!DateTime.TryParse(createdAt, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out when))
-                return "";
+            if (!Parse(createdAt, out when)) return "";
             var ago = nowUtc - when;
             if (ago.TotalSeconds < 60) return "just now";
             if (ago.TotalMinutes < 60) return S.Count((int)ago.TotalMinutes, "minute", "minutes") + " ago";
             if (ago.TotalHours < 24) return S.Count((int)ago.TotalHours, "hour", "hours") + " ago";
             if (ago.TotalDays < 7) return S.Count((int)ago.TotalDays, "day", "days") + " ago";
             return when.ToLocalTime().ToString("MMMM d, yyyy");
+        }
+
+        /// <summary>
+        /// "11:30 PM" for today, "December 7, 11:30 PM" for earlier days, with the year if it isn't this year.
+        /// The clock follows the Windows regional settings (12 or 24 hour).
+        /// </summary>
+        static string Clock(DateTime when, DateTime now)
+        {
+            var time = when.ToString("t");
+            if (when.Date == now.Date) return time;
+            var date = when.ToString(when.Year == now.Year ? "MMMM d" : "MMMM d, yyyy", CultureInfo.InvariantCulture);
+            return date + ", " + time;
+        }
+
+        public static string When(string createdAt, DateTime nowUtc, TimeStyle style)
+        {
+            var ago = Age(createdAt, nowUtc);
+            DateTime utc;
+            if (style == TimeStyle.Ago || !Parse(createdAt, out utc)) return ago;
+            var clock = Clock(utc.ToLocalTime(), nowUtc.ToLocalTime());
+            if (style == TimeStyle.Clock) return clock;
+            // Past a week "how long ago" is already a date, so it isn't said twice.
+            return nowUtc - utc < TimeSpan.FromDays(7) ? clock + ", " + ago : clock;
+        }
+
+        static bool Parse(string createdAt, out DateTime utc)
+        {
+            return DateTime.TryParse(createdAt, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc);
         }
 
         static string Kind(string type)
@@ -74,7 +104,7 @@ namespace BarkPark
         }
 
         /// <summary>The line in the timeline list. A content warning hides the post until it is opened.</summary>
-        public static string Line(Status s, DateTime nowUtc)
+        public static string Line(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago)
         {
             var post = s.Reblog ?? s;
             var b = new StringBuilder(Who(s)).Append(": ");
@@ -87,7 +117,7 @@ namespace BarkPark
                 b.Append(text);
                 if (media.Length > 0) b.Append(text.Length > 0 ? " " : "").Append(media);
             }
-            var age = Age(post.CreatedAt, nowUtc);
+            var age = When(post.CreatedAt, nowUtc, style);
             if (age.Length > 0)
             {
                 // No comma straight after a full stop, question mark or exclamation mark.
@@ -99,7 +129,7 @@ namespace BarkPark
         }
 
         /// <summary>The whole post, one thing per line.</summary>
-        public static string Full(Status s, DateTime nowUtc)
+        public static string Full(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago)
         {
             var post = s.Reblog ?? s;
             var b = new StringBuilder(Who(s));
@@ -110,7 +140,7 @@ namespace BarkPark
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
-            b.Append(Age(post.CreatedAt, nowUtc));
+            b.Append(When(post.CreatedAt, nowUtc, style));
             return b.ToString().TrimEnd().Replace("\n", "\r\n");
         }
     }

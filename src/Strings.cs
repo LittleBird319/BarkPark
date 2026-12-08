@@ -26,6 +26,12 @@ namespace BarkPark
         public const string MenuNewestBottom = "Newest posts at the &bottom";
         public const string NowNewestTop = "Newest posts are now on top.";
         public const string NowNewestBottom = "Newest posts are now at the bottom.";
+        public const string MenuTimeAgo = "&Relative time, such as 4 hours ago";
+        public const string MenuTimeClock = "&Clock time and date, such as 11:30 PM";
+        public const string MenuTimeBoth = "Bot&h clock time and relative time";
+        public const string NowTimeAgo = "Posts now show relative time.";
+        public const string NowTimeClock = "Posts now show clock time and date.";
+        public const string NowTimeBoth = "Posts now show both clock time and relative time.";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";
         public const string MenuAbout = "&About Bark Park";
