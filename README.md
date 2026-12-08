@@ -2,6 +2,10 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 0.8
+
+- Menu choices now say whether they are on or off, or selected or not selected.
+
 ## Version 0.7
 
 - Dog sounds now come with Bark Park for opening, mentions, direct messages, favorites and errors.

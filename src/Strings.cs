@@ -41,6 +41,10 @@ namespace BarkPark
         public const string MenuLists = "Open a &list...";
         public const string MenuFollowedTags = "Followed hash&tags...";
         public static string MenuSearch { get { return F("&Search...", "&Sniff out (search)..."); } }
+        public const string StateOn = ", on";
+        public const string StateOff = ", off";
+        public const string StateChosen = ", selected";
+        public const string StateNotChosen = ", not selected";
         public const string MenuView = "&View";
         public const string MenuNewestTop = "Newest posts on &top";
         public const string MenuNewestBottom = "Newest posts at the &bottom";

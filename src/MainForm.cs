@@ -87,7 +87,20 @@ namespace BarkPark
             return m;
         }
 
-        static ToolStripMenuItem Checked(ToolStripMenuItem item, bool on) { item.Checked = on; return item; }
+        // Screen readers don't reliably speak a menu check mark, so the words say the state too.
+        static ToolStripMenuItem Checked(ToolStripMenuItem item, string text, bool on)
+        {
+            item.Checked = on;
+            item.Text = text + (on ? S.StateOn : S.StateOff);
+            return item;
+        }
+
+        static ToolStripMenuItem Choice_(string text, Action act, bool chosen)
+        {
+            var item = Item_(text + (chosen ? S.StateChosen : S.StateNotChosen), act);
+            item.Checked = chosen;
+            return item;
+        }
 
         /// <summary>Built again whenever a choice changes, so check marks and words are always right.</summary>
         void BuildMenu()
@@ -126,18 +139,18 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuRefresh, async () => await Fetch(_current), Keys.F5),
                 Item_(S.MenuOlder, FetchOlder, Keys.Control | Keys.O),
-                _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), AutoReads(_current)),
+                _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), S.MenuAutoRead, AutoReads(_current)),
                 Item_(S.MenuDismiss, Dismiss, Keys.Control | Keys.W),
                 Item_(S.MenuClear, ClearBuffer, Keys.None, "Ctrl+Delete")
             });
 
             var view = Menu_(S.MenuView,
-                Checked(Item_(S.MenuNewestTop, () => SetOrder(false)), !_settings.NewestAtBottom),
-                Checked(Item_(S.MenuNewestBottom, () => SetOrder(true)), _settings.NewestAtBottom),
+                Choice_(S.MenuNewestTop, () => SetOrder(false), !_settings.NewestAtBottom),
+                Choice_(S.MenuNewestBottom, () => SetOrder(true), _settings.NewestAtBottom),
                 new ToolStripSeparator(),
-                Checked(Item_(S.MenuTimeAgo, () => SetTimes(TimeStyle.Ago)), _settings.Times == 0),
-                Checked(Item_(S.MenuTimeClock, () => SetTimes(TimeStyle.Clock)), _settings.Times == 1),
-                Checked(Item_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both)), _settings.Times == 2));
+                Choice_(S.MenuTimeAgo, () => SetTimes(TimeStyle.Ago), _settings.Times == 0),
+                Choice_(S.MenuTimeClock, () => SetTimes(TimeStyle.Clock), _settings.Times == 1),
+                Choice_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both), _settings.Times == 2));
 
             var options = Menu_(S.MenuOptions,
                 Item_(S.MenuFilters, EditFilters),
@@ -174,7 +187,7 @@ namespace BarkPark
                 MenuChanged();
                 var name = text.Replace("&", "");
                 Speech.Say(on ? S.Off(name) : S.On(name));
-            }), on);
+            }), text, on);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

@@ -146,7 +146,7 @@ namespace BarkPark
             _current = b;
             FillBufferList();
             ShowList(false);
-            if (_autoReadItem != null) _autoReadItem.Checked = AutoReads(b);
+            if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));
             if (say) Speech.Say(S.SwitchedTo(b.Title, _list.Items.Count));
         }
 
