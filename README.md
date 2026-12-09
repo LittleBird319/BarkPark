@@ -16,6 +16,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 - Telegram groups: Ctrl+Shift+N makes one; Ctrl+Shift+G shows the members and lets you add, remove, make admins, rename and leave.
 - Telegram pins: Ctrl+Shift+I pins or unpins, Ctrl+Shift+L lists pinned messages.
 - Telegram blocking: Ctrl+Shift+B asks, then blocks and deletes your copy of the chat. Ctrl+Shift+U lists blocked people, to unblock.
+- Ctrl+Shift+T now goes both ways: to your Telegram chats, and from Telegram back to the Mastodon buffer you were in.
 - Safety: files fetched for playing are only ever saved as picture, sound or video files.
 
 ## Version 3.0

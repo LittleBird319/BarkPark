@@ -460,7 +460,7 @@ namespace BarkPark
             "Control+N: sign in\r\n" +
             "\r\n" +
             "Telegram\r\n" +
-            "Control+Shift+T: your chats\r\n" +
+            "Control+Shift+T: your chats; press it again to go back to Mastodon\r\n" +
             "Enter: open the selected chat\r\n" +
             "Control+P: write a message to the chat\r\n" +
             "Control+R: reply to the selected message\r\n" +
@@ -593,7 +593,7 @@ namespace BarkPark
 
         public const string MenuTgSignIn = "Sign &in to Telegram...";
         public const string MenuTgSignOut = "Sign &out of Telegram...";
-        public const string MenuTgChats = "&Chats";
+        public const string MenuTgChats = "&Chats, or back to Mastodon";
         public const string MenuTgWrite = "&Write a message...";
         public const string TgSignInTitle = "Sign in to Telegram";
         public const string TgIntro = "Bark Park uses the Telegram API. Type the two values from my.telegram.org, and your phone number. They are kept only on this computer.";

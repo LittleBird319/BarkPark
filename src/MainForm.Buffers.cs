@@ -173,6 +173,7 @@ namespace BarkPark
         {
             if (_current != null) _current.Place = _list.SelectedItem as Item;
             _current = b;
+            if (!IsTelegram(b)) _lastMastodon = b;
             FillBufferList();
             ShowList(false);
             if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));

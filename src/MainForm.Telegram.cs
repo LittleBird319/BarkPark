@@ -158,8 +158,22 @@ namespace BarkPark
 
         // ---- opening and fetching ----
 
+        // Where Control+Shift+T takes you back to.
+        Timeline _lastMastodon;
+
+        /// <summary>To the Telegram chats, or from anywhere in Telegram back to the Mastodon buffer you came from.</summary>
         async void OpenChats()
         {
+            if (IsTelegram(_current))
+            {
+                var back = _buffers.Contains(_lastMastodon) ? _lastMastodon : _buffers.FirstOrDefault(x => x.Key == "home");
+                if (back != null)
+                {
+                    Switch(back, true);
+                    _list.Focus();
+                    return;
+                }
+            }
             if (Storage.LoadTelegram() == null) { Speech.Say(S.TgNotSignedIn); return; }
             AddTelegramBuffer();
             var b = _buffers.First(x => x.Key == "telegram");
