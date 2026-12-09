@@ -218,7 +218,18 @@ namespace BarkPark
             var text = item == null ? "" : item.Full(DateTime.UtcNow);
             if (_full.Text != text) _full.Text = text;
             ShowPicture(item);
+            // A little sound when you land on a post that has a picture, audio or a video (once per post, not on every refresh).
+            var post = item == null ? null : item.Post;
+            var id = post == null ? null : post.Id;
+            if (id != _soundedPost)
+            {
+                _soundedPost = id;
+                var kind = PostText.MediaKind(post);
+                if (kind != null) Sounds.Play(kind);
+            }
         }
+
+        string _soundedPost;
 
         void ShowPicture(Item item)
         {

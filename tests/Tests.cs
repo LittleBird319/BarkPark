@@ -51,6 +51,12 @@ static class Tests
         };
         Equal("Sam: Look Image: A dog. Audio: no description. 1 hour ago", PostText.Line(post, now), "line with media");
         var boost = new Status { Id = "2", Account = new Account { Username = "alex" }, Reblog = post };
+        Check(PostText.MediaKind(null) == null && PostText.MediaKind(new Status()) == null, "no media kind");
+        var mk = new Status { Attachments = new System.Collections.Generic.List<Media> { new Media { Type = "image" }, new Media { Type = "audio" } } };
+        Check(PostText.MediaKind(mk) == "audio", "audio beats picture");
+        mk.Attachments.Add(new Media { Type = "gifv" });
+        Check(PostText.MediaKind(mk) == "video", "video beats the rest");
+        Check(PostText.MediaKind(new Status { Attachments = new System.Collections.Generic.List<Media> { new Media { Type = "image" } } }) == "picture", "picture kind");
         Check(PostText.Line(boost, now).StartsWith("alex boosted Sam: Look"), "boost");
         post.SpoilerText = "spoilers";
         var hidden = PostText.Line(post, now);

@@ -27,6 +27,21 @@ namespace BarkPark
             return t.Trim();
         }
 
+        /// <summary>"video", "audio" or "picture" for what a post carries (video wins over audio, audio over pictures), or null.</summary>
+        public static string MediaKind(Status post)
+        {
+            if (post == null || post.Attachments == null) return null;
+            string found = null;
+            foreach (var m in post.Attachments)
+            {
+                var t = m.Type ?? "";
+                if (t == "video" || t == "gifv") return "video";
+                if (t == "audio") found = "audio";
+                else if (t == "image" && found == null) found = "picture";
+            }
+            return found;
+        }
+
         public static string OneLine(string t) { return Regex.Replace(t ?? "", @"\s+", " ").Trim(); }
 
         public static string Age(string createdAt, DateTime nowUtc)

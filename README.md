@@ -9,6 +9,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 
 ## Version 1.8
 
+- Posts with media have their own sounds: a camera shutter for pictures, a music box for audio, a clapperboard for video. They play once when you arrow onto the post. Change or silence each in Options, Choose sounds.
 - Follow requests: if your account is locked, accept or decline people from the Buffers menu.
 - Quote posts (Ctrl+Q), on servers that support them (Mastodon 4.5 and newer).
 - Make and change lists from the Buffers menu, and add someone to a list from About this person.
