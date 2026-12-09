@@ -317,6 +317,7 @@ namespace BarkPark
         public const string AheadButton = "&Forward 10 seconds";
         public const string CloseButton = "Close";
         public const string NoMedia = "This post has no attachments.";
+        public const string MediaNotReady = "This file isn't ready to play. The server may still be processing it. Try again in a minute, or press the Open in browser button.";
         public const string MediaFailed = "That file couldn't be played here. Press the Open in browser button.";
         public const string BrowserButton = "&Open in browser";
         public const string VideoVolume = "Volume (0 to 100):";

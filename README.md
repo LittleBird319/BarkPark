@@ -10,6 +10,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 ## Version 1.9
 
 - Posts that quote another post by linking to it now show the original post's words in place of the web address ("Quoting Sam: ..."), in the list and in the full post. If the original can't be fetched, the web address stays.
+- Playing an attachment that the server hasn't finished processing now says so, instead of showing an error. Bark Park also asks the server again for a file's address before opening the player, and writes any problem to errors.txt in its AppData folder.
 
 ## Version 1.8
 

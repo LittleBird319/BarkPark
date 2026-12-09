@@ -450,11 +450,21 @@ namespace BarkPark
 
         // ---- looking and listening ----
 
-        void ShowMedia()
+        async void ShowMedia()
         {
             var post = SelectedPost();
             if (post == null) return;
             if (post.Attachments == null || post.Attachments.Count == 0) { Speech.Say(S.NoMedia); return; }
+            try
+            {
+                // A file you just uploaded may have been without its address when the post was made: ask the server again.
+                if (_api != null && post.Attachments.Any(m => string.IsNullOrEmpty(m.Url) && string.IsNullOrEmpty(m.RemoteUrl)))
+                {
+                    var again = await _api.Get<Status>("/api/v1/statuses/" + Uri.EscapeDataString(post.Id));
+                    if (again != null && again.Attachments != null && again.Attachments.Count > 0) post.Attachments = again.Attachments;
+                }
+            }
+            catch (Exception) { }
             try { using (var d = new MediaDialog(post.Attachments)) d.ShowDialog(this); }
             catch (Exception ex) { Failed(ex); }
         }

@@ -21,7 +21,17 @@ namespace BarkPark
             try { if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.ThreadException += (s, e) => MessageBox.Show(S.Crash(e.Exception.Message), S.AppName);
+            Application.ThreadException += (s, e) =>
+            {
+                try
+                {
+                    var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
+                    System.IO.Directory.CreateDirectory(folder);
+                    System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + e.Exception + "\r\n\r\n");
+                }
+                catch (Exception) { }
+                MessageBox.Show(S.Crash(e.Exception.Message), S.AppName);
+            };
             Application.Run(new MainForm());
         }
     }

@@ -22,6 +22,7 @@ namespace BarkPark
         readonly NumericUpDown _volume = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 10, Value = 80 };
         readonly Button _play, _back, _ahead;
         bool _playing;
+        Uri _address;
 
         public MediaDialog(List<Media> media) : base(S.MediaTitle, 520, 600)
         {
@@ -57,7 +58,7 @@ namespace BarkPark
             On(player, "MediaFailed", "Broke");
             _list.SelectedIndexChanged += (s, e) => ShowSelected();
             _list.SelectedIndex = 0;
-            FormClosed += (s, e) => _player.Close();
+            FormClosed += (s, e) => { try { _player.Close(); } catch (Exception) { } };
         }
 
         static object Create(string type) { return Activator.CreateInstance(Type.GetType(type + Wpf, true)); }
@@ -76,7 +77,7 @@ namespace BarkPark
             e.AddEventHandler(target, handler);
         }
 
-        void Ended(object sender, EventArgs e) { _player.Stop(); _playing = false; }
+        void Ended(object sender, EventArgs e) { try { _player.Stop(); } catch (Exception) { } _playing = false; }
         void Broke(object sender, EventArgs e) { _playing = false; Speech.Say(S.MediaFailed); }
 
         static string Described(Media m) { return string.IsNullOrWhiteSpace(m.Description) ? S.NoDescription : PostText.OneLine(m.Description); }
@@ -93,29 +94,60 @@ namespace BarkPark
         {
             var m = Current;
             if (m == null) return;
-            _player.Close();
+            try { _player.Close(); } catch (Exception) { }
             _playing = false;
             _description.Text = Described(m);
             bool picture = m.Type == "image";
             _picture.Visible = picture;
             _host.Visible = !picture;
             _play.Enabled = _back.Enabled = _ahead.Enabled = !picture;
-            var address = Web(m.Url) ?? Web(m.RemoteUrl);
+            var address = _address = Web(m.Url) ?? Web(m.RemoteUrl);
             if (address == null) return;
             if (picture) _picture.LoadAsync((Web(m.PreviewUrl) ?? address).AbsoluteUri);
-            else _player.Source = address;
+            else { try { _player.Source = address; } catch (Exception ex) { Trouble(ex); } }
+        }
+
+        /// <summary>Nothing to play yet: the server may still be processing a file that was just uploaded.</summary>
+        bool NotReady()
+        {
+            if (_address != null) return false;
+            Speech.Say(S.MediaNotReady);
+            return true;
+        }
+
+        void Trouble(Exception ex)
+        {
+            _playing = false;
+            try
+            {
+                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + ex + "\r\n\r\n");
+            }
+            catch (Exception) { }
+            Speech.Say(S.MediaFailed);
         }
 
         void PlayPause()
         {
-            if (_playing) _player.Pause(); else _player.Play();
-            _playing = !_playing;
+            if (NotReady()) return;
+            try
+            {
+                if (_playing) _player.Pause(); else _player.Play();
+                _playing = !_playing;
+            }
+            catch (Exception ex) { Trouble(ex); }
         }
 
         void Skip(int seconds)
         {
-            var to = _player.Position + TimeSpan.FromSeconds(seconds);
-            _player.Position = to < TimeSpan.Zero ? TimeSpan.Zero : to;
+            if (NotReady()) return;
+            try
+            {
+                var to = _player.Position + TimeSpan.FromSeconds(seconds);
+                _player.Position = to < TimeSpan.Zero ? TimeSpan.Zero : to;
+            }
+            catch (Exception ex) { Trouble(ex); }
         }
 
         void Browse()
