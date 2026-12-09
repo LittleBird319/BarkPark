@@ -187,7 +187,7 @@ namespace BarkPark
                 Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on));
 
             var help = Menu_(S.MenuHelp,
-                Item_(S.MenuKeys, () => MessageBox.Show(this, S.Keys, S.AppName), Keys.F1),
+                Item_(S.MenuKeys, ShowKeys, Keys.F1),
                 Item_(S.MenuUpdate, async () => await CheckUpdate(true)),
                 Item_(S.MenuAbout, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
 

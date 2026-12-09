@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 2.1
+
+- F1 opens the list of keyboard keys as a text file (Keyboard keys.txt, in the Bark Park folder in AppData), one line for each, instead of a message box. Close the window to come back.
+
 ## Version 2.0
 
 - Audio and video now play with Windows' media command interface instead of the WPF player, which would not start on some computers. The file is fetched to a temporary folder first. If Windows can't play it, the default player on the computer opens it.

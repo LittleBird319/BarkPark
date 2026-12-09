@@ -481,6 +481,23 @@ namespace BarkPark
             catch (Exception ex) { Failed(ex); }
         }
 
+        /// <summary>F1: the keys are written to a text file and opened in the text viewer on the computer, to read line by line.</summary>
+        void ShowKeys()
+        {
+            try
+            {
+                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
+                System.IO.Directory.CreateDirectory(folder);
+                var file = System.IO.Path.Combine(folder, "Keyboard keys.txt");
+                System.IO.File.WriteAllText(file, S.AppName + " keyboard keys\r\n\r\n" + S.Keys + "\r\n", new System.Text.UTF8Encoding(true));
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(this, S.Keys, S.AppName);   // the old way, if no program opens text files
+            }
+        }
+
         void OpenSoundFolder()
         {
             try
