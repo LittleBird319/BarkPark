@@ -376,31 +376,63 @@ namespace BarkPark
         public const string NoDescription = "no description";
 
         public const string Keys =
-            "Reading:\r\n" +
-            "Up and Down arrows: move through the buffer. Left and Right arrows: change buffers.\r\n" +
-            "Enter: read the full post. Escape: go back to the list.\r\n" +
-            "Control+M: play or view attachments. Control+Enter: open in your web browser.\r\n" +
-            "\r\nPosting:\r\n" +
-            "Control+P: new post. Control+R: reply.\r\n" +
-            "Control+E: edit your post. Delete: delete your post.\r\n" +
-            "Control+Shift+P: switch between public and private, while writing or on your own post.\r\n" +
-            "Follow requests (if your account is locked) are in the Buffers menu.\r\n" +
-            "Control+Q: quote a post.\r\n" +
-            "Control+V: vote in a poll, or see its results. To make a poll, use Add a poll when writing (Alt+L).\r\n" +
-            "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
-            "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +
-            "\r\nPeople and topics:\r\n" +
-            "Control+I: about this person (their posts, follow, mute, block).\r\n" +
-            "Control+T: show the conversation. Control+H: hashtags. Control+F: search.\r\n" +
-            "\r\nBuffers:\r\n" +
-            "Control+1 Home, 2 Mentions, 3 Notifications, 4 Direct messages, 5 Local,\r\n" +
-            "6 Federated, 7 Favorites, 8 Bookmarks, 9 Sent.\r\n" +
-            "Control+Shift+1: Following. Control+Shift+2: Followers.\r\n" +
-            "F5: get new posts. Control+O: load older.\r\n" +
-            "Control+A: turn auto-read on or off for this buffer.\r\n" +
-            "Control+W: dismiss this buffer. Control+Delete: clear it.\r\n" +
-            "Shift+Left and Shift+Right: move this buffer up or down the list.\r\n" +
-            "\r\nControl+N: sign in. F1: this list of keys.";
+            "Reading\r\n" +
+            "Up and Down arrows: move through the buffer\r\n" +
+            "Left and Right arrows: change buffers\r\n" +
+            "Enter: read the full post\r\n" +
+            "Escape: go back to the list\r\n" +
+            "Control+M: play or view attachments\r\n" +
+            "Control+Enter: open in your web browser\r\n" +
+            "\r\n" +
+            "Posting\r\n" +
+            "Control+P: new post\r\n" +
+            "Control+R: reply\r\n" +
+            "Control+Q: quote a post\r\n" +
+            "Control+E: edit your post\r\n" +
+            "Delete: delete your post\r\n" +
+            "Control+Shift+P: switch between public and private, while writing or on your own post\r\n" +
+            "Control+V: vote in a poll, or see its results\r\n" +
+            "Alt+L: add a poll, while writing\r\n" +
+            "Control+B: boost or undo\r\n" +
+            "Control+L: favorite or undo\r\n" +
+            "Control+K: bookmark or undo\r\n" +
+            "\r\n" +
+            "In the post window\r\n" +
+            "Control+Enter: post\r\n" +
+            "F2: say the character count\r\n" +
+            "Escape: close\r\n" +
+            "\r\n" +
+            "People and topics\r\n" +
+            "Control+I: about this person (their posts, follow, mute, block)\r\n" +
+            "Control+T: show the conversation\r\n" +
+            "Control+H: hashtags\r\n" +
+            "Control+F: search\r\n" +
+            "\r\n" +
+            "Buffers\r\n" +
+            "Control+1: Home\r\n" +
+            "Control+2: Mentions\r\n" +
+            "Control+3: Notifications\r\n" +
+            "Control+4: Direct messages\r\n" +
+            "Control+5: Local\r\n" +
+            "Control+6: Federated\r\n" +
+            "Control+7: Favorites\r\n" +
+            "Control+8: Bookmarks\r\n" +
+            "Control+9: Sent\r\n" +
+            "Control+Shift+1: Following\r\n" +
+            "Control+Shift+2: Followers\r\n" +
+            "F5: get new posts\r\n" +
+            "Control+O: load older\r\n" +
+            "Control+A: turn auto-read on or off for this buffer\r\n" +
+            "Control+W: dismiss this buffer\r\n" +
+            "Control+Delete: clear this buffer\r\n" +
+            "Shift+Left: move this buffer up the list\r\n" +
+            "Shift+Right: move this buffer down the list\r\n" +
+            "\r\n" +
+            "Other\r\n" +
+            "Control+N: sign in\r\n" +
+            "F1: this list of keys\r\n" +
+            "\r\n" +
+            "Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.\r\n";
 
         public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon client for everyone."; }
         public static string Crash(string message) { return "Something went wrong. " + message; }

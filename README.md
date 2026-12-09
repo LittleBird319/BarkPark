@@ -9,7 +9,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 
 ## Version 2.1
 
-- F1 opens the list of keyboard keys as a text file (Keyboard keys.txt, in the Bark Park folder in AppData), one line for each, instead of a message box. Close the window to come back.
+- F1 opens the list of keyboard keys as a text file (Keyboard keys.txt, in the Bark Park folder in AppData), one key and what it does on each line, instead of a message box. Close the window to come back.
 
 ## Version 2.0
 
