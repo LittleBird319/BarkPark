@@ -7,6 +7,11 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 1.5
+
+- Edit your own posts (Ctrl+E) and delete them (Delete key).
+- Move buffers up and down the list (Shift+Left and Shift+Right). The order is remembered.
+
 ## Version 1.4
 
 - Fixed: screen readers announced the last buffer (such as Direct messages) when you switched to another one.

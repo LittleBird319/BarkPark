@@ -144,12 +144,14 @@ static class Tests
                 HttpListenerContext c;
                 try { c = await server.GetContextAsync(); } catch (Exception) { return; }
                 var path = c.Request.Url.PathAndQuery;
-                if (c.Request.HttpMethod == "POST") forms.Add(new StreamReader(c.Request.InputStream).ReadToEnd());
+                if (c.Request.HttpMethod == "DELETE") forms.Add("DELETE " + path);
+                else if (c.Request.HttpMethod != "GET") forms.Add(new StreamReader(c.Request.InputStream).ReadToEnd());
                 string reply = "[]";
                 var me = "http://127.0.0.1:" + port;
                 if (path == "/api/v1/apps") reply = "{\"client_id\":\"id\",\"client_secret\":\"secret\"}";
                 else if (path == "/oauth/token") reply = "{\"access_token\":\"tok\"}";
                 else if (path == "/api/v1/statuses") reply = Json(7);
+                else if (path == "/api/v1/statuses/7") reply = Json(7);
                 else if (path == "/api/v2/media") reply = "{\"id\":\"m1\",\"type\":\"image\",\"url\":\"https://x.org/m.png\"}";
                 else if (path.Contains("min_id=1")) { reply = "[" + Json(3) + "," + Json(2) + "]"; c.Response.AddHeader("Link", "<" + me + "/api/v1/timelines/home?min_id=3>; rel=\"prev\""); }
                 else if (path.Contains("min_id=3")) reply = "[" + Json(4) + "]";
@@ -174,6 +176,10 @@ static class Tests
         Equal(0, (await home.LoadOlder(api)).Count, "older");
         await api.Publish("Hi & bye", "5", "cw", "private", new[] { "m1" }, "key");
         Equal("status=Hi%20%26%20bye&visibility=private&in_reply_to_id=5&spoiler_text=cw&media_ids[]=m1", forms.Last(), "publish");
+        await api.Edit("7", "Fixed typo", "", false, new[] { "m1" });
+        Equal("status=Fixed%20typo&spoiler_text=&sensitive=false&media_ids[]=m1", forms.Last(), "edit keeps attachments");
+        await api.Delete("7");
+        Equal("DELETE /api/v1/statuses/7", forms.Last(), "delete");
         var file = Path.GetTempFileName() + ".png";
         File.WriteAllText(file, "x");
         Equal("m1", await api.Upload(file, "a dog"), "upload");

@@ -1,4 +1,4 @@
-// Bark Park - writing a post or a reply.
+// Bark Park - writing a post or a reply, or editing one of yours.
 
 using System;
 using System.Collections.Generic;
@@ -29,13 +29,17 @@ namespace BarkPark
         readonly ListBox _files = new ListBox { Height = 60 };
         readonly Label _count = new Label { AutoSize = true };
         readonly Button _send;
-        string _original;
+        string _original, _originalWarning, _originalFiles;
         bool _sending, _sent;
+        Status _editing;
+
+        /// <summary>The post as the server has it after an edit.</summary>
+        public Status Edited { get; private set; }
 
         public ComposeDialog(Mastodon api, int limit, string title, string replyTo, string start, string warning, string visibility)
             : base(title, 520, 490)
         {
-            _api = api; _limit = limit; _replyTo = replyTo; _original = start;
+            _api = api; _limit = limit; _replyTo = replyTo; _original = start; _originalWarning = warning ?? ""; _originalFiles = "";
             Add(_text, S.PostLabel);
             Body.Controls.Add(_count);
             Add(_warning, S.WarningLabel);
@@ -56,6 +60,21 @@ namespace BarkPark
             Count();
             FormClosing += Closing_;
         }
+
+        /// <summary>Editing: the same window, filled with what you typed before.</summary>
+        public ComposeDialog(Mastodon api, int limit, Status post, StatusSource source)
+            : this(api, limit, S.EditTitle, null, (source.Text ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n"), source.SpoilerText, post.Visibility)
+        {
+            _editing = post;
+            _who.Enabled = false;
+            _send.Text = S.SaveButton;
+            if (post.Attachments != null)
+                foreach (var m in post.Attachments)
+                    _files.Items.Add(new Attachment { Id = m.Id, File = S.AlreadyAttached(m.Type), Description = m.Description ?? "" });
+            _originalFiles = Files();
+        }
+
+        string Files() { return string.Join("|", _files.Items.Cast<Attachment>().Select(a => a.Id ?? a.File)); }
 
         /// <summary>Counted the way Mastodon does: links count as 23, and a mention's server doesn't count.</summary>
         public static int Length(string text, string warning)
@@ -104,7 +123,7 @@ namespace BarkPark
             if (text.Length == 0 && _files.Items.Count == 0) { Speech.Say(S.NothingToPost); return; }
             _sending = true;
             _send.Enabled = false;
-            Speech.Say(S.Posting);
+            Speech.Say(_editing == null ? S.Posting : S.Saving);
             try
             {
                 var ids = new List<string>();
@@ -113,7 +132,9 @@ namespace BarkPark
                     if (a.Id == null) a.Id = await _api.Upload(a.File, a.Description);
                     ids.Add(a.Id);
                 }
-                await _api.Publish(text, _replyTo, _warning.Text.Trim(), Codes[_who.SelectedIndex], ids, _key);
+                var warning = _warning.Text.Trim();
+                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key);
+                else Edited = await _api.Edit(_editing.Id, text, warning, _editing.Sensitive || warning.Length > 0, ids);
                 _sent = true;
                 if (!IsDisposed) DialogResult = DialogResult.OK;
             }
@@ -131,7 +152,7 @@ namespace BarkPark
         {
             if (_sent) return;
             if (_sending) { e.Cancel = true; Speech.Say(S.Posting); return; }
-            if ((_text.Text.Trim() != _original.Trim() || _files.Items.Count > 0) &&
+            if ((_text.Text.Trim() != _original.Trim() || _warning.Text.Trim() != _originalWarning.Trim() || Files() != _originalFiles) &&
                 MessageBox.Show(this, S.DiscardQuestion, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 e.Cancel = true;
         }

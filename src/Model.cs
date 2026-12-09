@@ -75,6 +75,21 @@ namespace BarkPark
         [DataMember(Name = "bookmarked")] public bool Bookmarked;
         /// <summary>The app it was posted from. Often missing: the server decides whether to tell.</summary>
         [DataMember(Name = "application")] public PostingApp Application;
+        [DataMember(Name = "poll")] public PollRef Poll;
+    }
+
+    [DataContract]
+    public class PollRef
+    {
+        [DataMember(Name = "id")] public string Id;
+    }
+
+    /// <summary>A post as it was typed, for editing.</summary>
+    [DataContract]
+    public class StatusSource
+    {
+        [DataMember(Name = "text")] public string Text;
+        [DataMember(Name = "spoiler_text")] public string SpoilerText;
     }
 
     [DataContract]

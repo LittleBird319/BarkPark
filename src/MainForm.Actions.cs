@@ -56,6 +56,71 @@ namespace BarkPark
             Compose(S.ReplyTitle(post.Account.Name), post.Id, start, post.SpoilerText, post.Visibility ?? DefaultVisibility);
         }
 
+        // ---- your own posts ----
+
+        /// <summary>The post on this row, if you wrote it.</summary>
+        Status OwnPost()
+        {
+            var post = SelectedPost();
+            if (post == null) return null;
+            if (_me == null || post.Account == null || post.Account.Id != _me.Id) { Speech.Say(S.NotYourPost); return null; }
+            return post;
+        }
+
+        async void EditPost()
+        {
+            var post = OwnPost();
+            if (post == null) return;
+            // Saving an edit without the poll would remove the poll, so these are left alone.
+            if (post.Poll != null) { Speech.Say(S.CannotEditPoll); return; }
+            var api = _api;
+            try
+            {
+                var source = await api.Get<StatusSource>("/api/v1/statuses/" + Uri.EscapeDataString(post.Id) + "/source");
+                if (api != _api) return;
+                Status edited;
+                using (var d = new ComposeDialog(api, _limit, post, source))
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    edited = d.Edited;
+                }
+                foreach (var item in _buffers.SelectMany(b => b.All))
+                {
+                    if (item.Status == null) continue;
+                    if (item.Status.Id == edited.Id) item.Status = edited;
+                    else if (item.Status.Reblog != null && item.Status.Reblog.Id == edited.Id) item.Status.Reblog = edited;
+                }
+                Redraw();
+                Sounds.Play("sent");
+                Speech.Say(S.Saved);
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
+        async void DeletePost()
+        {
+            var post = OwnPost();
+            if (post == null) return;
+            var words = PostText.OneLine(PostText.FromHtml(post.Content));
+            if (words.Length > 100) words = words.Substring(0, 100) + "...";
+            if (MessageBox.Show(this, S.DeleteQuestion(words), S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var api = _api;
+            try
+            {
+                await api.Delete(post.Id);
+                if (api != _api) return;
+                int at = _list.SelectedIndex;
+                foreach (var b in _buffers) b.All.RemoveAll(i => i.Status != null && (i.Status.Id == post.Id || i.Post.Id == post.Id));
+                if (_current != null) _current.Place = null;
+                ShowList(false);
+                // Stay where you were, not back at the newest.
+                if (_list.Items.Count > 0 && at >= 0) _list.SelectedIndex = Math.Min(at, _list.Items.Count - 1);
+                Speech.Say(S.Deleted);
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
         async void Toggle(string what)
         {
             var post = SelectedPost();

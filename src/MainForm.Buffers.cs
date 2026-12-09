@@ -290,6 +290,23 @@ namespace BarkPark
             Speech.Say(S.Dismissed(gone.Title) + " " + S.SwitchedTo(_current.Title, _list.Items.Count));
         }
 
+        /// <summary>Moves the buffer you're in one place up or down the list. The order is remembered.</summary>
+        void MoveBuffer(int by)
+        {
+            if (_current == null) return;
+            int i = _buffers.IndexOf(_current), j = i + by;
+            if (j < 0 || j >= _buffers.Count) { Speech.Say(by < 0 ? S.AlreadyFirst : S.AlreadyLast); return; }
+            _buffers.RemoveAt(i);
+            _buffers.Insert(j, _current);
+            _showing = true;
+            _bufferList.Items.RemoveAt(i);
+            _bufferList.Items.Insert(j, _current.Title);
+            _bufferList.SelectedIndex = j;
+            _showing = false;
+            RememberBuffers();
+            Speech.Say(S.Moved(_current.Title, j + 1, _buffers.Count));
+        }
+
         void ClearBuffer()
         {
             if (_current == null) return;

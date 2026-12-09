@@ -112,6 +112,8 @@ namespace BarkPark
             var post = Menu_(S.MenuPost,
                 Item_(S.MenuNew, NewPost, Keys.Control | Keys.P),
                 Item_(S.MenuReply, Reply, Keys.Control | Keys.R),
+                Item_(S.MenuEdit, EditPost, Keys.Control | Keys.E),
+                Item_(S.MenuDelete, DeletePost, Keys.None, "Delete"),
                 Item_(S.MenuBoost, () => Toggle("reblog"), Keys.Control | Keys.B),
                 Item_(S.MenuFavorite, () => Toggle("favourite"), Keys.Control | Keys.L),
                 Item_(S.MenuBookmark, () => Toggle("bookmark"), Keys.Control | Keys.K),
@@ -141,6 +143,8 @@ namespace BarkPark
                 Item_(S.MenuOlder, FetchOlder, Keys.Control | Keys.O),
                 _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), S.MenuAutoRead, AutoReads(_current)),
                 Item_(S.MenuDismiss, Dismiss, Keys.Control | Keys.W),
+                Item_(S.MenuMoveUp, () => MoveBuffer(-1), Keys.None, "Shift+Left"),
+                Item_(S.MenuMoveDown, () => MoveBuffer(1), Keys.None, "Shift+Right"),
                 Item_(S.MenuClear, ClearBuffer, Keys.None, "Ctrl+Delete")
             });
 
@@ -199,11 +203,14 @@ namespace BarkPark
                 if (keyData == Keys.Left) { Step(-1); return true; }
                 if (keyData == Keys.Right) { Step(1); return true; }
                 if (keyData == Keys.Enter) { ReadSelected(); return true; }
+                if (keyData == Keys.Delete) { DeletePost(); return true; }
             }
             if (_list.Focused || _bufferList.Focused)
             {
                 if (keyData == (Keys.Control | Keys.A)) { ToggleAutoRead(); return true; }
                 if (keyData == (Keys.Control | Keys.Delete)) { ClearBuffer(); return true; }
+                if (keyData == (Keys.Shift | Keys.Left)) { MoveBuffer(-1); return true; }
+                if (keyData == (Keys.Shift | Keys.Right)) { MoveBuffer(1); return true; }
             }
             if (keyData == (Keys.Control | Keys.Enter) && (_list.Focused || _full.Focused)) { OpenInBrowser(); return true; }
             if (keyData == Keys.Escape && (_full.Focused || _bufferList.Focused)) { _list.Focus(); return true; }

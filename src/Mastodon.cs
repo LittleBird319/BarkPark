@@ -36,7 +36,7 @@ namespace BarkPark
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "1.4";
+        public const string Version = "1.5";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".
@@ -148,6 +148,20 @@ namespace BarkPark
             var body = new StringContent(string.Join("&", parts), Encoding.UTF8, "application/x-www-form-urlencoded");
             return Read<Status>((await Request(HttpMethod.Post, "/api/v1/statuses", body, key).ConfigureAwait(false)).Body);
         }
+
+        /// <summary>
+        /// Changes one of your posts. Every attachment to keep must be listed, or the server drops it.
+        /// Who can see a post can't be changed.
+        /// </summary>
+        public async Task<Status> Edit(string id, string text, string warning, bool sensitive, IList<string> mediaIds)
+        {
+            var parts = new List<string> { "status=" + Escape(text), "spoiler_text=" + Escape(warning ?? ""), "sensitive=" + (sensitive ? "true" : "false") };
+            if (mediaIds != null) foreach (var m in mediaIds) parts.Add("media_ids[]=" + Escape(m));
+            var body = new StringContent(string.Join("&", parts), Encoding.UTF8, "application/x-www-form-urlencoded");
+            return Read<Status>((await Request(HttpMethod.Put, "/api/v1/statuses/" + Uri.EscapeDataString(id), body, null).ConfigureAwait(false)).Body);
+        }
+
+        public Task Delete(string id) { return Request(HttpMethod.Delete, "/api/v1/statuses/" + Uri.EscapeDataString(id), null, null); }
 
         // Uri.EscapeDataString has a length limit, so long text is escaped in pieces.
         static string Escape(string s)

@@ -29,6 +29,22 @@ namespace BarkPark
         public const string MenuBookmark = "Book&mark or undo";
         public const string MenuThread = "Show &conversation";
         public const string MenuPerson = "&About this person...";
+        public const string MenuEdit = "&Edit my post...";
+        public const string MenuDelete = "&Delete my post...";
+        public const string MenuMoveUp = "Move this buffer &up";
+        public const string MenuMoveDown = "Move this buffer do&wn";
+        public const string EditTitle = "Edit your post";
+        public const string SaveButton = "&Save changes";
+        public const string Saving = "Saving.";
+        public const string Saved = "Post changed.";
+        public const string Deleted = "Post deleted.";
+        public const string NotYourPost = "That isn't your post.";
+        public const string CannotEditPoll = "Bark Park can't edit a post with a poll yet. You can still delete it.";
+        public static string DeleteQuestion(string words) { return "Delete this post for good?" + (words.Length > 0 ? "\r\n\r\n" + words : ""); }
+        public static string AlreadyAttached(string type) { return "Attached " + (type == "gifv" ? "animation" : type == "unknown" || type == null ? "file" : type); }
+        public const string AlreadyFirst = "Already at the top.";
+        public const string AlreadyLast = "Already at the bottom.";
+        public static string Moved(string title, int place, int all) { return title + " moved. Now " + place + " of " + all + "."; }
         public const string MenuHashtag = "Follow or open a &hashtag...";
         public const string MenuMedia = "Play or &view attachments...";
         public const string MenuOpen = "Open in &web browser";
@@ -254,6 +270,7 @@ namespace BarkPark
             "Control+M: play or view attachments. Control+Enter: open in your web browser.\r\n" +
             "\r\nPosting:\r\n" +
             "Control+P: new post. Control+R: reply.\r\n" +
+            "Control+E: edit your post. Delete: delete your post.\r\n" +
             "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
             "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +
             "\r\nPeople and topics:\r\n" +
@@ -266,6 +283,7 @@ namespace BarkPark
             "F5: get new posts. Control+O: load older.\r\n" +
             "Control+A: turn auto-read on or off for this buffer.\r\n" +
             "Control+W: dismiss this buffer. Control+Delete: clear it.\r\n" +
+            "Shift+Left and Shift+Right: move this buffer up or down the list.\r\n" +
             "\r\nControl+N: sign in. F1: this list of keys.";
 
         public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon client for everyone."; }
