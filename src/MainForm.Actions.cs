@@ -56,6 +56,54 @@ namespace BarkPark
             Compose(S.ReplyTitle(post.Account.Name), post.Id, start, post.SpoilerText, post.Visibility ?? DefaultVisibility);
         }
 
+        // ---- polls ----
+
+        /// <summary>Votes, or shows the results if the poll is closed, yours, or already voted in.</summary>
+        async void Vote()
+        {
+            var post = SelectedPost();
+            if (post == null) return;
+            if (post.Poll == null) { Speech.Say(S.NoPollHere); return; }
+            var api = _api;
+            try
+            {
+                // Fetched again so the numbers are current.
+                var poll = await api.Get<Poll>("/api/v1/polls/" + Uri.EscapeDataString(post.Poll.Id));
+                if (api != _api) return;
+                UpdatePoll(post.Id, poll);
+                bool mine = _me != null && post.Account != null && post.Account.Id == _me.Id;
+                if (mine || poll.Expired || poll.Voted == true)
+                {
+                    MessageBox.Show(this, PostText.PollLines(poll, DateTime.UtcNow).Replace("\n", "\r\n"), S.ResultsTitle);
+                    return;
+                }
+                var question = PostText.OneLine(PostText.FromHtml(post.Content));
+                List<int> choices;
+                using (var d = new VoteDialog(poll, question))
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    choices = d.Choices;
+                }
+                poll = await api.Vote(poll.Id, choices);
+                if (api != _api) return;
+                UpdatePoll(post.Id, poll);
+                Sounds.Play("sent");
+                Speech.Say(S.Voted + " " + PostText.PollLine(poll, DateTime.UtcNow));
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
+        void UpdatePoll(string postId, Poll poll)
+        {
+            foreach (var item in _buffers.SelectMany(b => b.All))
+            {
+                if (item.Status == null) continue;
+                var post = item.Status.Reblog ?? item.Status;
+                if (post.Id == postId) post.Poll = poll;
+            }
+            Redraw();
+        }
+
         // ---- your own posts ----
 
         /// <summary>The post on this row, if you wrote it.</summary>

@@ -182,6 +182,17 @@ static class Tests
         Equal("private", Mastodon.Switched("unlisted"), "quiet public switches to private");
         Equal("public", Mastodon.Switched("private"), "private switches to public");
         Equal(null, Mastodon.Switched("direct"), "direct stays");
+        await api.Publish("Q?", null, "", "public", null, "k2", false, new NewPoll { Answers = new System.Collections.Generic.List<string> { "A", "B" }, Seconds = 3600, Multiple = true });
+        Equal("status=Q%3F&visibility=public&poll[options][]=A&poll[options][]=B&poll[expires_in]=3600&poll[multiple]=true", forms.Last(), "new poll");
+        var now = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+        var vote = new Poll
+        {
+            ExpiresAt = "2026-12-09T13:00:00Z", Voted = true, VotesCount = 1, OwnVotes = new System.Collections.Generic.List<int> { 1 },
+            Options = new System.Collections.Generic.List<PollOption> { new PollOption { Title = "Cats", VotesCount = 0 }, new PollOption { Title = "Dogs", VotesCount = 1 } }
+        };
+        Equal("Poll: Cats 0 percent, Dogs 100 percent (your vote). 1 vote, closes in 1 hour.", PostText.PollLine(vote, now), "poll results");
+        vote.Voted = false; vote.OwnVotes = null; vote.VotesCount = 2;
+        Equal("Poll: Cats, Dogs. 2 votes, closes in 1 hour.", PostText.PollLine(vote, now), "results hidden until you vote");
         await api.Delete("7");
         Equal("DELETE /api/v1/statuses/7", forms.Last(), "delete");
         var file = Path.GetTempFileName() + ".png";

@@ -95,6 +95,58 @@ namespace BarkPark
             return b.ToString().TrimEnd();
         }
 
+        static string Closing(Poll p, DateTime nowUtc)
+        {
+            DateTime end;
+            if (p.Expired) return "closed";
+            if (p.ExpiresAt == null || !Parse(p.ExpiresAt, out end)) return "open";
+            var left = end - nowUtc;
+            if (left.TotalSeconds <= 0) return "closed";
+            // Rounded up, so a one day poll just posted says "1 day", not "23 hours".
+            if (left.TotalMinutes <= 59) return "closes in " + S.Count(Math.Max(1, (int)Math.Ceiling(left.TotalMinutes)), "minute", "minutes");
+            if (left.TotalHours <= 23) return "closes in " + S.Count((int)Math.Ceiling(left.TotalHours), "hour", "hours");
+            return "closes in " + S.Count((int)Math.Ceiling(left.TotalDays), "day", "days");
+        }
+
+        /// <summary>One answer, with its share of the vote once you're allowed to see it.</summary>
+        static string Answer(Poll p, int i)
+        {
+            var option = p.Options[i];
+            var words = OneLine(option.Title).TrimEnd('.');
+            bool show = p.Expired || p.Voted == true;
+            if (show && option.VotesCount != null)
+            {
+                // With more than one choice each, shares are out of the people who voted.
+                long all = p.Multiple && p.VotersCount > 0 ? p.VotersCount.Value : p.VotesCount;
+                words += " " + (all > 0 ? (int)Math.Round(100.0 * option.VotesCount.Value / all, MidpointRounding.AwayFromZero) : 0) + " percent";
+            }
+            if (p.OwnVotes != null && p.OwnVotes.Contains(i)) words += " (your vote)";
+            return words;
+        }
+
+        static string Totals(Poll p, DateTime nowUtc)
+        {
+            var votes = p.Multiple && p.VotersCount != null
+                ? S.Count(p.VotersCount.Value, "voter", "voters") : S.Count(p.VotesCount, "vote", "votes");
+            return votes + ", " + Closing(p, nowUtc);
+        }
+
+        public static string PollLine(Poll p, DateTime nowUtc)
+        {
+            if (p == null || p.Options == null) return "";
+            var answers = new string[p.Options.Count];
+            for (int i = 0; i < answers.Length; i++) answers[i] = Answer(p, i);
+            return "Poll: " + string.Join(", ", answers) + ". " + Totals(p, nowUtc) + ".";
+        }
+
+        public static string PollLines(Poll p, DateTime nowUtc)
+        {
+            if (p == null || p.Options == null) return "";
+            var b = new StringBuilder(p.Multiple ? "Poll, pick any number:\n" : "Poll, pick one:\n");
+            for (int i = 0; i < p.Options.Count; i++) b.Append(Answer(p, i)).Append("\n");
+            return b.Append(Totals(p, nowUtc)).ToString();
+        }
+
         static string Who(Status s)
         {
             var post = s.Reblog ?? s;
@@ -121,6 +173,8 @@ namespace BarkPark
                 var media = Attachments(post);
                 b.Append(text);
                 if (media.Length > 0) b.Append(text.Length > 0 ? " " : "").Append(media);
+                var poll = PollLine(post.Poll, nowUtc);
+                if (poll.Length > 0) b.Append(" ").Append(poll);
             }
             var age = When(post.CreatedAt, nowUtc, style);
             if (age.Length > 0)
@@ -147,6 +201,8 @@ namespace BarkPark
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
+            var poll = PollLines(post.Poll, nowUtc);
+            if (poll.Length > 0) b.Append(poll).Append("\n");
             b.Append(When(post.CreatedAt, nowUtc, style));
             var app = From(post, showApp);
             if (app.Length > 0) b.Append("\nPosted from ").Append(app);

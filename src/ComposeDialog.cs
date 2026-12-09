@@ -33,12 +33,17 @@ namespace BarkPark
         string _original, _originalWarning, _originalFiles;
         bool _sending, _sent;
         Status _editing;
+        NewPoll _poll;
+        Button _pollButton;
+
+        /// <summary>What the server allows in a poll.</summary>
+        public static PollLimits Polls = new PollLimits();
 
         /// <summary>The post as the server has it after an edit.</summary>
         public Status Edited { get; private set; }
 
         public ComposeDialog(Mastodon api, int limit, string title, string replyTo, string start, string warning, string visibility)
-            : base(title, 520, 490)
+            : base(title, 520, 530)
         {
             _api = api; _limit = limit; _replyTo = replyTo; _original = start; _originalWarning = warning ?? ""; _originalFiles = "";
             Add(_text, S.PostLabel);
@@ -48,7 +53,8 @@ namespace BarkPark
             _who.SelectedIndex = Math.Max(0, Array.IndexOf(Codes, visibility));
             Add(_who, S.VisibilityLabel);
             Add(_files, S.AttachmentsLabel);
-            Buttons(Button(S.AttachButton, (s, e) => Attach()), Button(S.RemoveButton, (s, e) => RemoveFile()));
+            _pollButton = Button(S.AddPollButton, (s, e) => EditPoll());
+            Buttons(Button(S.AttachButton, (s, e) => Attach()), Button(S.RemoveButton, (s, e) => RemoveFile()), _pollButton);
             _send = Button(S.SendButton, (s, e) => Send());
             var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
             Buttons(_send, cancel);
@@ -68,6 +74,7 @@ namespace BarkPark
         {
             _editing = post;
             _who.Enabled = false;
+            _pollButton.Visible = false;
             _send.Text = S.SaveButton;
             if (post.Attachments != null)
                 foreach (var m in post.Attachments)
@@ -123,6 +130,7 @@ namespace BarkPark
         void Attach()
         {
             if (_sending) return;
+            if (_poll != null) { Speech.Say(S.PollOrFiles); return; }
             if (_files.Items.Count >= 4) { Speech.Say(S.TooManyFiles); return; }
             using (var open = new OpenFileDialog
             {
@@ -137,6 +145,19 @@ namespace BarkPark
             }
         }
 
+        void EditPoll()
+        {
+            if (_sending) return;
+            if (_files.Items.Count > 0) { Speech.Say(S.PollOrFiles); return; }
+            using (var d = new PollDialog(_poll, Polls))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                _poll = d.Result;
+            }
+            _pollButton.Text = _poll == null ? S.AddPollButton : S.ChangePollButton(_poll.Answers.Count);
+            Speech.Say(_poll == null ? S.PollRemoved : S.PollAdded(_poll.Answers.Count));
+        }
+
         void RemoveFile()
         {
             if (!_sending && _files.SelectedIndex >= 0) _files.Items.RemoveAt(_files.SelectedIndex);
@@ -147,6 +168,7 @@ namespace BarkPark
             if (_sending) return;
             var text = _text.Text.Replace("\r\n", "\n").Trim();
             if (text.Length == 0 && _files.Items.Count == 0) { Speech.Say(S.NothingToPost); return; }
+            if (_poll != null && text.Length == 0) { Speech.Say(S.PollNeedsQuestion); _text.Focus(); return; }
             _sending = true;
             _send.Enabled = false;
             Speech.Say(_editing == null ? S.Posting : S.Saving);
@@ -159,7 +181,7 @@ namespace BarkPark
                     ids.Add(a.Id);
                 }
                 var warning = _warning.Text.Trim();
-                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key, _sensitive);
+                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key, _sensitive, _poll);
                 else Edited = await _api.Edit(_editing.Id, text, warning, _editing.Sensitive || warning.Length > 0, ids);
                 _sent = true;
                 if (!IsDisposed) DialogResult = DialogResult.OK;
@@ -178,7 +200,7 @@ namespace BarkPark
         {
             if (_sent) return;
             if (_sending) { e.Cancel = true; Speech.Say(S.Posting); return; }
-            if ((_text.Text.Trim() != _original.Trim() || _warning.Text.Trim() != _originalWarning.Trim() || Files() != _originalFiles) &&
+            if ((_text.Text.Trim() != _original.Trim() || _warning.Text.Trim() != _originalWarning.Trim() || Files() != _originalFiles || _poll != null) &&
                 MessageBox.Show(this, S.DiscardQuestion, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 e.Cancel = true;
         }

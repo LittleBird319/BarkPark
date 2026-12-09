@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 1.7
+
+- Polls: they're read with the post, Ctrl+V votes or shows results, and you can add one when writing.
+
 ## Version 1.6
 
 - Ctrl+Shift+P switches between public and private (followers only), while you write.

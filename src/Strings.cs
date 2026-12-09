@@ -61,6 +61,32 @@ namespace BarkPark
         }
         public static string Reposted(string to) { return "Posted again as " + Who(to) + "."; }
         public const string SwitchFailed = "The old post is deleted, but the new one didn't go out. Your words will open in a new post window so you can try again.\r\n\r\n";
+        public const string MenuVote = "Vo&te in a poll, or see results...";
+        public const string AddPollButton = "Add a po&ll...";
+        public static string ChangePollButton(int n) { return "Change po&ll (" + Count(n, "answer", "answers") + ")..."; }
+        public const string PollTitle = "Poll";
+        public static string PollAnswer(int n) { return "Answer " + n + (n > 2 ? " (optional)" : "") + ":"; }
+        public const string PollLengthLabel = "Poll &runs for:";
+        public static string PollLength(int seconds)
+        {
+            return seconds >= 86400 ? Count(seconds / 86400, "day", "days")
+                : seconds >= 3600 ? Count(seconds / 3600, "hour", "hours") : Count(seconds / 60, "minute", "minutes");
+        }
+        public const string PollMultiple = "People can pick &more than one answer";
+        public const string PollRemove = "Remo&ve poll";
+        public static string PollAdded(int n) { return "Poll added with " + Count(n, "answer", "answers") + "."; }
+        public const string PollRemoved = "Poll removed.";
+        public const string PollNeedsTwo = "A poll needs at least two answers.";
+        public const string PollSame = "Two answers are the same. Make each one different.";
+        public const string PollNeedsQuestion = "Write your question in the message first.";
+        public const string PollOrFiles = "A post can have attachments or a poll, not both.";
+        public const string VoteTitle = "Vote in this poll";
+        public const string VoteLabel = "Answers, pick one:";
+        public const string VoteButton = "&Vote";
+        public const string PickFirst = "Pick an answer first.";
+        public const string Voted = "Voted.";
+        public const string ResultsTitle = "Poll results";
+        public const string NoPollHere = "This post has no poll.";
         public const string MenuHashtag = "Follow or open a &hashtag...";
         public const string MenuMedia = "Play or &view attachments...";
         public const string MenuOpen = "Open in &web browser";
@@ -288,6 +314,7 @@ namespace BarkPark
             "Control+P: new post. Control+R: reply.\r\n" +
             "Control+E: edit your post. Delete: delete your post.\r\n" +
             "Control+Shift+P: switch between public and private, while writing or on your own post.\r\n" +
+            "Control+V: vote in a poll, or see its results. To make a poll, use Add a poll when writing (Alt+L).\r\n" +
             "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
             "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +
             "\r\nPeople and topics:\r\n" +

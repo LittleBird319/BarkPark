@@ -75,15 +75,40 @@ namespace BarkPark
         [DataMember(Name = "bookmarked")] public bool Bookmarked;
         /// <summary>The app it was posted from. Often missing: the server decides whether to tell.</summary>
         [DataMember(Name = "application")] public PostingApp Application;
-        [DataMember(Name = "poll")] public PollRef Poll;
+        [DataMember(Name = "poll")] public Poll Poll;
         // Only used to tell whether a post quotes another one.
         [DataMember(Name = "quote")] public QuoteRef Quote;
     }
 
     [DataContract]
-    public class PollRef
+    public class Poll
     {
         [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "expires_at")] public string ExpiresAt;
+        [DataMember(Name = "expired")] public bool Expired;
+        [DataMember(Name = "multiple")] public bool Multiple;
+        [DataMember(Name = "votes_count")] public long VotesCount;
+        [DataMember(Name = "voters_count")] public long? VotersCount;
+        // True once you've voted, and for your own polls.
+        [DataMember(Name = "voted")] public bool? Voted;
+        [DataMember(Name = "own_votes")] public List<int> OwnVotes;
+        [DataMember(Name = "options")] public List<PollOption> Options;
+    }
+
+    [DataContract]
+    public class PollOption
+    {
+        [DataMember(Name = "title")] public string Title;
+        // Empty while the results are hidden.
+        [DataMember(Name = "votes_count")] public long? VotesCount;
+    }
+
+    /// <summary>A poll you're writing.</summary>
+    public class NewPoll
+    {
+        public List<string> Answers = new List<string>();
+        public int Seconds = 86400;
+        public bool Multiple;
     }
 
     [DataContract]
@@ -165,6 +190,16 @@ namespace BarkPark
     public class InstanceConfiguration
     {
         [DataMember(Name = "statuses")] public StatusLimits Statuses;
+        [DataMember(Name = "polls")] public PollLimits Polls;
+    }
+
+    [DataContract]
+    public class PollLimits
+    {
+        [DataMember(Name = "max_options")] public int MaxOptions;
+        [DataMember(Name = "max_characters_per_option")] public int MaxCharacters;
+        [DataMember(Name = "min_expiration")] public int MinExpiration;
+        [DataMember(Name = "max_expiration")] public int MaxExpiration;
     }
 
     [DataContract]

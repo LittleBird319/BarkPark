@@ -1,6 +1,7 @@
 // Bark Park - talking to a Mastodon server.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -36,7 +37,7 @@ namespace BarkPark
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "1.6";
+        public const string Version = "1.7";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".
@@ -139,12 +140,18 @@ namespace BarkPark
         }
 
         /// <summary>A new post or reply. The same key twice never posts twice.</summary>
-        public async Task<Status> Publish(string text, string replyTo, string warning, string visibility, IList<string> mediaIds, string key, bool sensitive = false)
+        public async Task<Status> Publish(string text, string replyTo, string warning, string visibility, IList<string> mediaIds, string key, bool sensitive = false, NewPoll poll = null)
         {
             var parts = new List<string> { "status=" + Escape(text), "visibility=" + Escape(visibility) };
             if (!string.IsNullOrEmpty(replyTo)) parts.Add("in_reply_to_id=" + Escape(replyTo));
             if (!string.IsNullOrEmpty(warning)) parts.Add("spoiler_text=" + Escape(warning));
             if (sensitive) parts.Add("sensitive=true");
+            if (poll != null)
+            {
+                foreach (var answer in poll.Answers) parts.Add("poll[options][]=" + Escape(answer));
+                parts.Add("poll[expires_in]=" + poll.Seconds);
+                if (poll.Multiple) parts.Add("poll[multiple]=true");
+            }
             if (mediaIds != null) foreach (var id in mediaIds) parts.Add("media_ids[]=" + Escape(id));
             var body = new StringContent(string.Join("&", parts), Encoding.UTF8, "application/x-www-form-urlencoded");
             return Read<Status>((await Request(HttpMethod.Post, "/api/v1/statuses", body, key).ConfigureAwait(false)).Body);
@@ -166,6 +173,12 @@ namespace BarkPark
         public static string Switched(string visibility)
         {
             return visibility == "direct" ? null : visibility == "private" ? "public" : "private";
+        }
+
+        public async Task<Poll> Vote(string pollId, IList<int> choices)
+        {
+            var body = new StringContent(string.Join("&", choices.Select(c => "choices[]=" + c)), Encoding.UTF8, "application/x-www-form-urlencoded");
+            return Read<Poll>((await Request(HttpMethod.Post, "/api/v1/polls/" + Uri.EscapeDataString(pollId) + "/votes", body, null).ConfigureAwait(false)).Body);
         }
 
         public Task Delete(string id) { return Request(HttpMethod.Delete, "/api/v1/statuses/" + Uri.EscapeDataString(id), null, null); }

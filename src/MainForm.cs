@@ -118,6 +118,7 @@ namespace BarkPark
                 Item_(S.MenuBoost, () => Toggle("reblog"), Keys.Control | Keys.B),
                 Item_(S.MenuFavorite, () => Toggle("favourite"), Keys.Control | Keys.L),
                 Item_(S.MenuBookmark, () => Toggle("bookmark"), Keys.Control | Keys.K),
+                Item_(S.MenuVote, Vote, Keys.Control | Keys.V),
                 new ToolStripSeparator(),
                 Item_(S.MenuThread, Thread_, Keys.Control | Keys.T),
                 Item_(S.MenuPerson, Person, Keys.Control | Keys.I),

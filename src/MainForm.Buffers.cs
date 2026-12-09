@@ -78,6 +78,7 @@ namespace BarkPark
             try
             {
                 var info = await api.Get<InstanceInfo>("/api/v2/instance");
+                ComposeDialog.Polls = info.Configuration != null && info.Configuration.Polls != null ? info.Configuration.Polls : new PollLimits();
                 if (info.Configuration != null && info.Configuration.Statuses != null && info.Configuration.Statuses.MaxCharacters > 0)
                     _limit = info.Configuration.Statuses.MaxCharacters;
             }
