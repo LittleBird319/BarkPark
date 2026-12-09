@@ -39,8 +39,9 @@ namespace BarkPark
             Sounds.Play("startup");
             _list.Focus();
             _signIn = Storage.Load();
-            if (_signIn == null) Speech.Say(S.Welcome);
-            else await Connect();
+            // Telegram connects on its own, without waiting for Mastodon.
+            if (_signIn == null) { if (Storage.LoadTelegram() == null) Speech.Say(S.Welcome); await ResumeTelegram(); }
+            else { var mastodon = Connect(); await ResumeTelegram(); await mastodon; }
             if (!_settings.NoUpdateCheck) await CheckUpdate(false);
         }
 
@@ -53,6 +54,7 @@ namespace BarkPark
             var names = _settings.Buffers ?? new[] { "home", "mentions", "notifications", "messages" }.Select(k => new BufferName { Key = k }).ToList();
             if (!names.Any(n => n.Key == "home")) names.Insert(0, new BufferName { Key = "home" });
             foreach (var n in names) _buffers.Add(new Timeline(n.Key, TitleFor(n.Key, n.Title)));
+            AddTelegramBuffer();
             // Always open on home, wherever you have moved it to.
             Switch(_buffers.First(b => b.Key == "home"), false);
             Speech.Say(S.Fetching);
@@ -60,7 +62,7 @@ namespace BarkPark
             await Fetch(_current);
             // The others fill quietly, so switching to them is quick.
             foreach (var b in _buffers.ToList())
-                if (api == _api && !b.Loaded) await Fetch(b, true);
+                if (api == _api && !b.Loaded && (!IsTelegram(b) || _tg != null)) await Fetch(b, true);
             if (api == _api) _timer.Start();
         }
 
@@ -117,8 +119,14 @@ namespace BarkPark
             SaveSettings();
             _buffers.Clear();
             _current = null;
-            FillBufferList();
-            ShowList(false);
+            // Telegram stays: signing out of Mastodon doesn't touch it.
+            AddTelegramBuffer();
+            if (_buffers.Count > 0)
+            {
+                Switch(_buffers[0], false);
+                if (_tg != null) await FetchTelegram(_buffers[0], true);
+            }
+            else { FillBufferList(); ShowList(false); }
             Text = S.AppName;
             Speech.Say(S.SignedOut);
             try { await api.Revoke(old); } catch (Exception) { }
@@ -168,6 +176,7 @@ namespace BarkPark
             if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));
             if (_startItem != null) Checked(_startItem, S.MenuClearStart, StartsEmpty(b));
             if (say) Speech.Say(S.SwitchedTo(b.Title, _list.Items.Count));
+            MarkSeen(b);
         }
 
         void Step(int by)
@@ -266,7 +275,8 @@ namespace BarkPark
         void ReadSelected()
         {
             var item = _list.SelectedItem as Item;
-            if (item == null) { Speech.Say(_signIn == null ? S.NotSignedIn : S.NothingHere); return; }
+            if (item == null) { Speech.Say(_signIn == null && !IsTelegram(_current) ? S.NotSignedIn : S.NothingHere); return; }
+            if (item.Chat != null) { OpenChat(item.Chat); return; }
             if (item.Tag != null) { OpenTag(item.Tag.Name); return; }
             _full.Focus();
             _full.Select(0, 0);
@@ -311,6 +321,7 @@ namespace BarkPark
         {
             if (_current == null) return;
             if (_current.Kind == "home") { Speech.Say(S.CannotDismissHome); return; }
+            if (_buffers.Count == 1) { Speech.Say(S.CannotDismissOnly); return; }
             var gone = _current;
             int i = _buffers.IndexOf(gone);
             _buffers.Remove(gone);
@@ -352,6 +363,7 @@ namespace BarkPark
         async Task<List<Item>> Fetch(Timeline b, bool quiet = false)
         {
             var nothing = new List<Item>();
+            if (IsTelegram(b)) return await FetchTelegram(b, quiet);
             if (_api == null || b == null) { if (!quiet) Speech.Say(S.NotSignedIn); return nothing; }
             if (b.Busy) { if (!quiet) Speech.Say(S.Busy); return nothing; }
             var api = _api;
@@ -398,6 +410,7 @@ namespace BarkPark
         async void FetchOlder()
         {
             var b = _current;
+            if (IsTelegram(b)) { FetchOlderTelegram(b); return; }
             if (_api == null || b == null) { Speech.Say(S.NotSignedIn); return; }
             if (!b.Loaded) { await Fetch(b); return; }
             if (b.Busy) { Speech.Say(S.Busy); return; }
@@ -425,7 +438,8 @@ namespace BarkPark
             try
             {
                 var found = new HashSet<string>();
-                foreach (var b in _buffers.ToList())
+                // Telegram sends new things by itself, so it isn't asked.
+                foreach (var b in _buffers.Where(x => !IsTelegram(x)).ToList())
                 {
                     var fresh = await Fetch(b, true);
                     if (fresh.Count == 0) continue;

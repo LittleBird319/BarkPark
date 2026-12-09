@@ -52,7 +52,7 @@ namespace BarkPark
         /// <summary>Filters never hide your own posts, what you saved, or a conversation you asked to see.</summary>
         public bool Filtered
         {
-            get { return Kind != "sent" && Kind != "favorites" && Kind != "bookmarks" && Kind != "thread" && Kind != "following" && Kind != "followers"; }
+            get { return Kind != "telegram" && Kind != "tg" && Kind != "sent" && Kind != "favorites" && Kind != "bookmarks" && Kind != "thread" && Kind != "following" && Kind != "followers"; }
         }
 
         public bool HidesBoosts { get { return IsStream && Kind != "mentions" && Kind != "notifications"; } }
@@ -199,6 +199,42 @@ namespace BarkPark
             _older = page.Older;
             await FillLinks(api, items);
             return items;
+        }
+
+        // ---- Telegram: filled from outside, not from a Mastodon server ----
+
+        public void BringBackCleared() { _cleared.Clear(); }
+
+        /// <summary>Adds messages not already here, keeping the newest first.</summary>
+        public List<Item> AddMessages(IEnumerable<Item> items)
+        {
+            var have = new HashSet<string>(All.Select(i => i.Id).Concat(_cleared));
+            var fresh = items.Where(i => have.Add(i.Id)).ToList();
+            All.AddRange(fresh);
+            All.Sort((a, b) => b.Message.Id.CompareTo(a.Message.Id));
+            return fresh;
+        }
+
+        /// <summary>The chat list, newest first. Rows already there are kept, so you stay on yours.</summary>
+        public void SetChats(IEnumerable<Item> chats)
+        {
+            var old = All.ToDictionary(i => i.Id);
+            var next = chats.Where(i => !_cleared.Contains(i.Id)).Select(i =>
+            {
+                Item had;
+                if (!old.TryGetValue(i.Id, out had)) return i;
+                had.Chat = i.Chat;
+                return had;
+            }).ToList();
+            All.Clear();
+            All.AddRange(next);
+        }
+
+        public void MoveChatToTop(TgChat chat)
+        {
+            var row = All.FirstOrDefault(i => i.Id == chat.Key) ?? Item.Of(chat);
+            All.Remove(row);
+            All.Insert(0, row);
         }
 
         /// <summary>For buffers that open empty: puts away what was fetched at start. Newer things still arrive.</summary>

@@ -7,6 +7,12 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.0
+
+- Telegram, first part. Sign in from the new Telegram menu with your own api_id and api_hash from my.telegram.org. Your chats (people, bots and groups) are in the "Telegram chats" buffer (Ctrl+Shift+T). Enter opens a chat, Ctrl+P writes to it, Ctrl+R replies, Ctrl+O loads older messages. New messages arrive by themselves, and Ctrl+A reads them aloud.
+- Not yet: playing or sending voice messages, audio, video and pictures, and channels.
+- Bark Park uses the Telegram API and is part of the Telegram ecosystem. It is not made by Telegram.
+
 ## Version 2.3
 
 - New keys for the person on the selected row: Ctrl+Shift+F follows or unfollows, Ctrl+Shift+B blocks or unblocks (it asks before blocking), Ctrl+Shift+M mutes or unmutes, and Ctrl+Shift+H filters (hides) or unfilters. On a boost, Bark Park asks which person.

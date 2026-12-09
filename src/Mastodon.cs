@@ -37,7 +37,7 @@ namespace BarkPark
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "2.3";
+        public const string Version = "3.0";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".
@@ -258,7 +258,7 @@ namespace BarkPark
         public static string RandomCode()
         {
             var bytes = new byte[32];
-            using (var r = RandomNumberGenerator.Create()) r.GetBytes(bytes);
+            using (var r = new RNGCryptoServiceProvider()) r.GetBytes(bytes);
             return Base64Url(bytes);
         }
 

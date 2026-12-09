@@ -34,6 +34,45 @@ namespace BarkPark
             catch (Exception) { return null; }
         }
 
+        static string TelegramFile { get { return Path.Combine(Folder, "telegram.dat"); } }
+        static readonly object TelegramLock = new object();
+
+        public static void SaveTelegram(TelegramAccount a)
+        {
+            lock (TelegramLock)
+            {
+                Directory.CreateDirectory(Folder);
+                using (var m = new MemoryStream())
+                {
+                    new DataContractJsonSerializer(typeof(TelegramAccount)).WriteObject(m, a);
+                    var locked = ProtectedData.Protect(m.ToArray(), null, DataProtectionScope.CurrentUser);
+                    // Written beside, then swapped in, so a power cut can't leave half a file.
+                    File.WriteAllBytes(TelegramFile + ".new", locked);
+                    if (File.Exists(TelegramFile)) File.Replace(TelegramFile + ".new", TelegramFile, null);
+                    else File.Move(TelegramFile + ".new", TelegramFile);
+                }
+            }
+        }
+
+        public static TelegramAccount LoadTelegram()
+        {
+            lock (TelegramLock)
+            {
+                try
+                {
+                    if (!File.Exists(TelegramFile)) return null;
+                    var bytes = ProtectedData.Unprotect(File.ReadAllBytes(TelegramFile), null, DataProtectionScope.CurrentUser);
+                    using (var m = new MemoryStream(bytes)) return (TelegramAccount)new DataContractJsonSerializer(typeof(TelegramAccount)).ReadObject(m);
+                }
+                catch (Exception) { return null; }
+            }
+        }
+
+        public static void ForgetTelegram()
+        {
+            lock (TelegramLock) { try { File.Delete(TelegramFile); } catch (Exception) { } }
+        }
+
         static string SettingsFile { get { return Path.Combine(Folder, "settings.json"); } }
 
         public static Settings LoadSettings()

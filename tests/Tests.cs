@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BarkPark;
 
-static class Tests
+static partial class Tests
 {
     static int _failed, _run;
 
@@ -132,6 +132,7 @@ static class Tests
         Server().Wait();
         SignInAnswer().Wait();
 
+        Telegram();
         Console.WriteLine(_run + " checks, " + _failed + " failed.");
         return _failed == 0 ? 0 : 1;
     }

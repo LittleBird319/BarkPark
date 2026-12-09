@@ -216,6 +216,7 @@ namespace BarkPark
                 case "favorites": return F("Favorites", "Pawprints (favorites)");
                 case "bookmarks": return F("Bookmarks", "Buried bones (bookmarks)");
                 case "sent": return F("Sent", "My barks (sent)");
+                case "telegram": return "Telegram chats";
                 case "following": return F("Following", "Your Pack (following)");
                 case "followers": return F("Followers", "Pack Members (followers)");
                 default: return kind;
@@ -452,11 +453,87 @@ namespace BarkPark
             "\r\n" +
             "Other\r\n" +
             "Control+N: sign in\r\n" +
+            "\r\n" +
+            "Telegram\r\n" +
+            "Control+Shift+T: your chats\r\n" +
+            "Enter: open the selected chat\r\n" +
+            "Control+P: write a message to the chat\r\n" +
+            "Control+R: reply to the selected message\r\n" +
+            "Control+O: load older messages\r\n" +
+            "Control+Enter: send, while writing\r\n" +
             "F1: this list of keys\r\n" +
             "\r\n" +
             "Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.\r\n";
 
-        public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon client for everyone."; }
+        public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon and Telegram client for everyone.\r\n\r\nBark Park uses the Telegram API and is part of the Telegram ecosystem. It is not made by Telegram."; }
+        public const string CannotDismissOnly = "This is your only buffer.";
+        public const string MenuTelegram = "&Telegram";
+        public const string MenuTgSignIn = "Sign &in to Telegram...";
+        public const string MenuTgSignOut = "Sign &out of Telegram...";
+        public const string MenuTgChats = "&Chats";
+        public const string MenuTgWrite = "&Write a message...";
+        public const string TgSignInTitle = "Sign in to Telegram";
+        public const string TgIntro = "Bark Park uses the Telegram API. Type the two values from my.telegram.org, and your phone number. They are kept only on this computer.";
+        public const string TgIdLabel = "api_&id (a number):";
+        public const string TgHashLabel = "api_&hash (32 letters and numbers):";
+        public const string TgShowHash = "&Show the api_hash";
+        public const string TgPhoneLabel = "&Phone number, starting with + and the country code:";
+        public const string TgContinue = "&Continue";
+        public const string TgCodeLabel = "Telegram sent you a code, usually inside your Telegram app. Code:";
+        public const string TgPasswordLabel = "Your Telegram two-step verification password:";
+        public const string TgNeedId = "The api_id is a number. Please check it.";
+        public const string TgNeedHash = "The api_hash is 32 characters, using numbers and the letters a to f. Please check it.";
+        public const string TgNeedPhone = "Type your whole phone number, starting with + and the country code, such as +1.";
+        public const string TgConnecting = "Talking to Telegram.";
+        public const string TgNoAccount = "That number has no Telegram account yet. Make one in the official Telegram app first.";
+        public static string TgUnexpected(string what) { return "Telegram asked for something Bark Park doesn't know yet: " + what; }
+        public const string TgGaveUp = "Signing in didn't work after several tries. Check what you typed and try again later.";
+        public const string TgSignedIn = "Signed in to Telegram.";
+        public const string TgAlready = "You're already signed in to Telegram.";
+        public const string TgNotSignedIn = "You're not signed in to Telegram. Use the Telegram menu to sign in.";
+        public const string TgNotConnected = "Telegram isn't connected. Choose Sign in to Telegram to try again.";
+        public const string TgSignOutQuestion = "Sign out of Telegram in Bark Park?";
+        public const string TgSignedOut = "Signed out of Telegram.";
+        public const string TgSignedOutHereOnly = "Bark Park has forgotten the sign-in, but couldn't tell Telegram. In your Telegram app, look under Devices to remove it.";
+        public const string TgSignedOutThere = "Telegram has signed Bark Park out. Sign in again from the Telegram menu.";
+        public const string TgFailed = "Telegram problem. ";
+        public const string TgLost = "Lost the connection to Telegram. Trying again shortly.";
+        public static string TgWait(int seconds) { return "Telegram says to wait " + TgText.Duration(seconds) + " before trying again."; }
+        public const string TgBadId = "Telegram doesn't accept that api_id and api_hash.";
+        public const string TgBadPhone = "Telegram doesn't accept that phone number.";
+        public const string TgBadCode = "That code isn't right.";
+        public const string TgOldCode = "That code has run out. Start again to get a new one.";
+        public const string TgBadPassword = "That two-step password isn't right.";
+        public const string TgUnknownChat = "That chat isn't in your latest 100 chats, so Bark Park can't open it yet.";
+        public const string TgPickChat = "Choose a chat first.";
+        public const string TgNotYet = "That doesn't work on Telegram yet.";
+        public static string TgWriteTitle(string who) { return "Message to " + who; }
+        public const string TgMessageLabel = "&Message. Control and Enter sends:";
+        public const string TgEmpty = "There's nothing to send.";
+        public static string TgTooLong(int over) { return "The message is too long by " + Count(over, "character", "characters") + "."; }
+        public const string TgDiscard = "Throw away what you wrote?";
+        public const string TgSendFailed = "The message didn't send. ";
+        public const string TgSent = "Sent.";
+        public static string TgTyping(string who) { return who + " is typing."; }
+        public const string TgYou = "You";
+        public const string TgGroup = "group";
+        public const string TgMuted = "muted";
+        public const string TgSaved = "Saved Messages";
+        public const string TgNoName = "Someone";
+        public const string TgPhoto = "Photo";
+        public const string TgVoice = "Voice message";
+        public const string TgAudio = "Audio";
+        public const string TgVideo = "Video";
+        public const string TgVideoMessage = "Video message";
+        public const string TgGif = "Animation";
+        public const string TgSticker = "Sticker";
+        public const string TgFile = "File";
+        public const string TgContact = "Contact";
+        public const string TgPlace = "Location";
+        public const string TgPoll = "Poll";
+        public const string TgSomething = "Something Bark Park can't show yet";
+        public const string TgViewOnce = "View-once photo or video, open it in the Telegram app";
+
         public static string Crash(string message) { return "Something went wrong. " + message; }
     }
 }

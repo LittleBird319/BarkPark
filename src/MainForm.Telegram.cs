@@ -1,0 +1,367 @@
+// Bark Park - Telegram in the main window: the chat list, chats, writing, and what arrives.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    partial class MainForm
+    {
+        TelegramService _tg;
+        readonly Dictionary<string, TgChat> _tgChats = new Dictionary<string, TgChat>();
+        readonly Timer _tgTimer = new Timer { Interval = 5000 };
+        bool _tgWatching, _tgResuming;
+
+        static bool IsTelegram(Timeline b) { return b != null && (b.Kind == "telegram" || b.Kind == "tg"); }
+
+        /// <summary>A saved Telegram sign-in puts the chat list among the buffers.</summary>
+        void AddTelegramBuffer()
+        {
+            if (Storage.LoadTelegram() == null || _buffers.Any(b => b.Key == "telegram")) return;
+            _buffers.Add(new Timeline("telegram", S.BufferTitle("telegram")));
+        }
+
+        async Task ResumeTelegram()
+        {
+            WatchWindow();
+            var account = Storage.LoadTelegram();
+            if (account == null || _tg != null || _tgResuming) return;
+            _tgResuming = true;
+            AddTelegramBuffer();
+            if (_current == null) Switch(_buffers.First(b => b.Key == "telegram"), false);
+            else FillBufferList();
+            TelegramService tg = null;
+            try
+            {
+                tg = new TelegramService(account, Storage.SaveTelegram);
+                Hook(tg);
+                await tg.Resume();
+                _tg = tg;
+                if (Form.ActiveForm == this) SetOnline(true);
+                foreach (var b in _buffers.Where(IsTelegram).ToList()) await FetchTelegram(b, true);
+            }
+            catch (Exception ex)
+            {
+                if (tg != null) tg.Dispose();
+                if (TelegramService.SignInGone(ex)) Storage.ForgetTelegram();
+                Sounds.Play("error");
+                Speech.Say(S.TgFailed + TelegramService.Explain(ex));
+            }
+            finally { _tgResuming = false; }
+        }
+
+        void WatchWindow()
+        {
+            if (_tgWatching) return;
+            _tgWatching = true;
+            // Telegram shows others when you're here, as its own apps do.
+            Activated += (s, e) => { SetOnline(true); MarkSeen(_current); };
+            Deactivate += (s, e) => BeginInvoke((Action)(() => { if (Form.ActiveForm == null) SetOnline(false); }));
+            FormClosing += (s, e) => { if (_tg != null) _tg.Dispose(); };
+            _tgTimer.Tick += (s, e) => RemoveExpired();
+            _tgTimer.Start();
+        }
+
+        async void SetOnline(bool online)
+        {
+            if (_tg == null) return;
+            try { await _tg.Online(online); } catch (Exception) { }
+        }
+
+        void Hook(TelegramService tg)
+        {
+            tg.Arrived += m => OnUi(tg, () => Arrived(m));
+            tg.Edited += m => OnUi(tg, () => TgEdited(m));
+            tg.Deleted += (chat, ids) => OnUi(tg, () => TgRemove(i => ids.Contains(i.Message.Id) &&
+                (chat == null ? !i.Message.ChatKey.StartsWith("s") : i.Message.ChatKey == chat)));
+            tg.Unread += (key, n) => OnUi(tg, () => SetUnread(key, n));
+            // Shown on the status line only: speaking it would talk over you.
+            tg.Typing += (key, who) => OnUi(tg, () => { if (_current != null && _current.Key == "tg:" + key) _status.Text = S.TgTyping(who); });
+            tg.Lost += () => OnUi(tg, () => { Sounds.Play("error"); Speech.Say(S.TgLost); Reconnect(); });
+        }
+
+        /// <summary>Runs on the window's own thread, and only if that connection is still the one in use.</summary>
+        void OnUi(TelegramService from, Action act)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            BeginInvoke((Action)(() => { if (_tg == from) act(); }));
+        }
+
+        async void Reconnect()
+        {
+            var old = _tg;
+            _tg = null;
+            if (old != null) old.Dispose();
+            await Task.Delay(15000);
+            if (!IsDisposed) await ResumeTelegram();
+        }
+
+        // ---- signing in and out ----
+
+        async void TgSignIn()
+        {
+            if (Storage.LoadTelegram() != null)
+            {
+                if (_tg != null) { Speech.Say(S.TgAlready); return; }
+                await ResumeTelegram();
+                if (_tg != null || Storage.LoadTelegram() != null) return;
+            }
+            WatchWindow();
+            TelegramService tg;
+            using (var d = new TgSignInDialog(Storage.SaveTelegram))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                tg = d.Service;
+            }
+            _tg = tg;
+            Hook(tg);
+            AddTelegramBuffer();
+            RememberBuffers();
+            var chats = _buffers.First(b => b.Key == "telegram");
+            Switch(chats, false);
+            _list.Focus();
+            Speech.Say(S.TgSignedIn);
+            await FetchTelegram(chats, false);
+        }
+
+        async void TgSignOut()
+        {
+            if (Storage.LoadTelegram() == null) { Speech.Say(S.TgNotSignedIn); return; }
+            if (MessageBox.Show(this, S.TgSignOutQuestion, S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var tg = _tg;
+            _tg = null;
+            bool told = false;
+            if (tg != null)
+            {
+                try { await tg.SignOut(); told = true; } catch (Exception) { }
+                tg.Dispose();
+            }
+            Storage.ForgetTelegram();
+            _tgChats.Clear();
+            bool wasHere = IsTelegram(_current);
+            _buffers.RemoveAll(IsTelegram);
+            if (wasHere) _current = null;
+            if (_current == null && _buffers.Count > 0) Switch(_buffers[0], false);
+            else { FillBufferList(); ShowList(false); }
+            RememberBuffers();
+            Speech.Say(told ? S.TgSignedOut : S.TgSignedOutHereOnly);
+        }
+
+        // ---- opening and fetching ----
+
+        async void OpenChats()
+        {
+            if (Storage.LoadTelegram() == null) { Speech.Say(S.TgNotSignedIn); return; }
+            AddTelegramBuffer();
+            var b = _buffers.First(x => x.Key == "telegram");
+            Switch(b, true);
+            _list.Focus();
+            if (!b.Loaded) await FetchTelegram(b, false);
+        }
+
+        async void OpenChat(TgChat chat)
+        {
+            var key = "tg:" + chat.Key;
+            var b = _buffers.FirstOrDefault(x => x.Key == key);
+            if (b == null)
+            {
+                b = new Timeline(key, chat.Title);
+                _buffers.Add(b);
+                RememberBuffers();
+                Sounds.Play("open");
+            }
+            Switch(b, true);
+            _list.Focus();
+            if (!b.Loaded) await FetchTelegram(b, false);
+        }
+
+        async Task<List<Item>> FetchTelegram(Timeline b, bool quiet)
+        {
+            var nothing = new List<Item>();
+            var tg = _tg;
+            if (tg == null) { if (!quiet) Speech.Say(Storage.LoadTelegram() == null ? S.TgNotSignedIn : S.TgNotConnected); return nothing; }
+            if (b.Busy) { if (!quiet) Speech.Say(S.Busy); return nothing; }
+            b.Busy = true;
+            try
+            {
+                bool first = !b.Loaded;
+                if (!quiet) b.BringBackCleared();
+                List<Item> fresh;
+                // A chat can only be read once the chat list has said who it is with.
+                if (b.Kind == "telegram" || !_tgChats.ContainsKey(b.Argument))
+                {
+                    var chats = await tg.Chats();
+                    if (tg != _tg) return nothing;
+                    foreach (var c in chats) _tgChats[c.Key] = c;
+                    var list = _buffers.FirstOrDefault(x => x.Key == "telegram");
+                    if (list != null) list.SetChats(chats.Select(c => Item.Of(_tgChats[c.Key])));
+                    if (list == _current) Redraw();
+                }
+                if (b.Kind == "telegram") fresh = nothing;
+                else
+                {
+                    var messages = await tg.History(b.Argument, 0);
+                    if (tg != _tg || !_buffers.Contains(b)) return nothing;
+                    fresh = b.AddMessages(messages.Select(Item.Of));
+                    if (b == _current) { if (first) { b.Place = null; ShowList(false); } else ShowList(true); }
+                    // Chosen buffers open empty, as with Mastodon.
+                    if (!b.StartChecked && first && StartsEmpty(b)) { MarkSeen(b); b.StartEmpty(); fresh = nothing; ShowList(false); }
+                    else MarkSeen(b);
+                    b.StartChecked = true;
+                }
+                b.Loaded = true;
+                if (!quiet)
+                {
+                    int count = View(b).Count;
+                    Speech.Say(count == 0 ? S.NothingHere : first || b.Kind == "telegram" ? S.Loaded(count)
+                        : fresh.Count == 0 ? S.NothingNew : S.NewItems(fresh.Count, b.Title));
+                }
+                return fresh;
+            }
+            catch (Exception ex)
+            {
+                if (!quiet) { Sounds.Play("error"); Speech.Say(S.TgFailed + TelegramService.Explain(ex)); }
+                return nothing;
+            }
+            finally { b.Busy = false; }
+        }
+
+        async void FetchOlderTelegram(Timeline b)
+        {
+            var tg = _tg;
+            if (tg == null) { Speech.Say(S.TgNotConnected); return; }
+            if (b.Kind == "telegram") { Speech.Say(S.NoOlder); return; }
+            if (!b.Loaded || b.All.Count == 0) { await FetchTelegram(b, false); return; }
+            if (b.Busy) { Speech.Say(S.Busy); return; }
+            b.Busy = true;
+            try
+            {
+                var older = b.AddMessages((await tg.History(b.Argument, b.All.Min(i => i.Message.Id))).Select(Item.Of));
+                if (tg != _tg) return;
+                if (b == _current) { _current.Place = _list.SelectedItem as Item; ShowList(false); }
+                if (older.Count > 0) Sounds.Play("update");
+                Speech.Say(older.Count == 0 ? S.NoOlder : S.OlderItems(older.Count));
+            }
+            catch (Exception ex) { Sounds.Play("error"); Speech.Say(S.TgFailed + TelegramService.Explain(ex)); }
+            finally { b.Busy = false; }
+        }
+
+        /// <summary>Marks a chat as read only when you are actually looking at it.</summary>
+        async void MarkSeen(Timeline b)
+        {
+            if (_tg == null || b == null || b != _current || b.Kind != "tg" || Form.ActiveForm != this) return;
+            var newest = b.All.Where(i => !i.Message.Mine).Select(i => i.Message.Id).DefaultIfEmpty(0).Max();
+            TgChat chat;
+            if (newest == 0 || !_tgChats.TryGetValue(b.Argument, out chat) || chat.Unread == 0) return;
+            chat.Unread = 0;
+            try { await _tg.MarkRead(b.Argument, newest); } catch (Exception) { }
+        }
+
+        // ---- what arrives ----
+
+        void Arrived(TgMessage m)
+        {
+            TgChat chat;
+            if (!_tgChats.TryGetValue(m.ChatKey, out chat))
+                _tgChats[m.ChatKey] = chat = new TgChat { Key = m.ChatKey, Title = m.ChatTitle ?? m.Sender, IsGroup = !m.ChatKey.StartsWith("u") };
+            var buffer = _buffers.FirstOrDefault(b => b.Key == "tg:" + m.ChatKey);
+            // What you send from here is already shown; this is the same message coming back.
+            if (buffer != null && buffer.All.Any(i => i.Message.Id == m.Id)) return;
+            if (chat.Last != null && chat.Last.Id == m.Id) return;
+            chat.Last = m;
+            if (m.Mine) chat.Unread = 0; else chat.Unread++;
+            var item = Item.Of(m);
+            if (buffer != null)
+            {
+                buffer.AddMessages(new[] { item });
+                if (buffer == _current) { ShowList(true); MarkSeen(buffer); }
+            }
+            var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
+            if (list != null)
+            {
+                list.MoveChatToTop(chat);
+                if (list == _current) Redraw();
+            }
+            if (m.Mine || (chat.Muted && !m.MentionsMe)) return;
+            Sounds.Play(m.MentionsMe && chat.IsGroup ? "mention" : "message");
+            // Voice messages are announced, never played.
+            if (AutoReads(buffer) || AutoReads(list))
+                Speech.Say((chat.IsGroup ? chat.Title + ". " : "") + m.Sender + ": " + TgText.Body(m));
+        }
+
+        void TgEdited(TgMessage m)
+        {
+            bool shown = false;
+            foreach (var b in _buffers.Where(x => x.Key == "tg:" + m.ChatKey))
+                foreach (var i in b.All.Where(i => i.Message.Id == m.Id)) { i.Message = m; shown |= b == _current; }
+            TgChat chat;
+            if (_tgChats.TryGetValue(m.ChatKey, out chat) && chat.Last != null && chat.Last.Id == m.Id)
+            {
+                chat.Last = m;
+                shown |= _current != null && _current.Key == "telegram";
+            }
+            if (shown) Redraw();
+        }
+
+        void SetUnread(string key, int count)
+        {
+            TgChat chat;
+            if (key == null || !_tgChats.TryGetValue(key, out chat) || chat.Unread == count) return;
+            chat.Unread = count;
+            if (_current != null && _current.Key == "telegram") Redraw();
+        }
+
+        void TgRemove(Func<Item, bool> gone)
+        {
+            bool here = false;
+            foreach (var b in _buffers.Where(x => x.Kind == "tg"))
+                if (b.All.RemoveAll(i => gone(i)) > 0) here |= b == _current;
+            foreach (var chat in _tgChats.Values)
+                if (chat.Last != null && gone(Item.Of(chat.Last)))
+                {
+                    chat.Last = null;
+                    here |= _current != null && _current.Key == "telegram";
+                }
+            if (!here) return;
+            int at = _list.SelectedIndex;
+            var was = _list.SelectedItem as Item;
+            Redraw();
+            if (was != null && !_list.Items.Contains(was) && at >= 0 && _list.Items.Count > 0)
+                _list.SelectedIndex = Math.Min(at, _list.Items.Count - 1);
+        }
+
+        /// <summary>Disappearing messages go when their time is up.</summary>
+        void RemoveExpired()
+        {
+            var now = DateTime.UtcNow;
+            TgRemove(i => i.Message.Expires != null && i.Message.Expires.Value.ToUniversalTime() <= now);
+        }
+
+        // ---- writing ----
+
+        /// <summary>Writes to the chat you're in, or the one selected in the chat list.</summary>
+        void TgWrite(bool replying)
+        {
+            var tg = _tg;
+            if (tg == null) { Speech.Say(Storage.LoadTelegram() == null ? S.TgNotSignedIn : S.TgNotConnected); return; }
+            var item = _list.SelectedItem as Item;
+            string key = _current != null && _current.Kind == "tg" ? _current.Argument : item != null && item.Chat != null ? item.Chat.Key : null;
+            TgChat chat;
+            if (key == null || !_tgChats.TryGetValue(key, out chat)) { Speech.Say(S.TgPickChat); return; }
+            var to = replying && item != null ? item.Message : null;
+            var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : to.Sender) : S.TgWriteTitle(chat.Title);
+            using (var d = new TgMessageDialog(title, async words =>
+            {
+                var sent = await tg.Send(key, words, to == null ? 0 : to.Id);
+                Arrived(sent);
+            }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }))
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+            Sounds.Play("sent");
+            Speech.Say(S.TgSent);
+        }
+    }
+}

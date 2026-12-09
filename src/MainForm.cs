@@ -199,13 +199,19 @@ namespace BarkPark
                 Switch_(S.MenuInlinePictures, !_settings.NoInlinePictures, on => { _settings.NoInlinePictures = !on; Redraw(); }),
                 Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on));
 
+            var telegram = Menu_(S.MenuTelegram,
+                Item_(S.MenuTgSignIn, TgSignIn),
+                Item_(S.MenuTgChats, OpenChats, Keys.Control | Keys.Shift | Keys.T),
+                Item_(S.MenuTgWrite, () => TgWrite(false), Keys.None, "Ctrl+P"),
+                Item_(S.MenuTgSignOut, TgSignOut));
+
             var help = Menu_(S.MenuHelp,
                 Item_(S.MenuKeys, ShowKeys, Keys.F1),
                 Item_(S.MenuUpdate, async () => await CheckUpdate(true)),
                 Item_(S.MenuAbout, () => MessageBox.Show(this, S.About(Mastodon.Version), S.AppName)));
 
             var menu = new MenuStrip();
-            menu.Items.AddRange(new ToolStripItem[] { account, post, buffers, view, options, help });
+            menu.Items.AddRange(new ToolStripItem[] { account, post, buffers, telegram, view, options, help });
             menu.Font = Font;
             foreach (ToolStripItem i in menu.Items) SizeItem(i);
             Look.Theme(menu);

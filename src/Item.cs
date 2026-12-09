@@ -14,6 +14,8 @@ namespace BarkPark
         public Account Account;
         public Notification Notification;
         public Tag Tag;
+        public TgChat Chat;
+        public TgMessage Message;
 
         /// <summary>The user's choices, for how rows are worded.</summary>
         public static Settings Look = new Settings();
@@ -26,6 +28,9 @@ namespace BarkPark
         {
             return new Item { Id = c.Id + "/" + (c.LastStatus == null ? "" : c.LastStatus.Id), Group = c.Id, Status = c.LastStatus };
         }
+
+        public static Item Of(TgChat c) { return new Item { Id = c.Key, Chat = c }; }
+        public static Item Of(TgMessage m) { return new Item { Id = m.Id.ToString(), Message = m }; }
 
         /// <summary>The post behind this row (a boost's original), or null.</summary>
         public Status Post { get { return Status == null ? null : Status.Reblog ?? Status; } }
@@ -44,6 +49,8 @@ namespace BarkPark
         public string Line(DateTime nowUtc)
         {
             var style = (TimeStyle)Look.Times;
+            if (Chat != null) return TgText.Line(Chat, nowUtc, style);
+            if (Message != null) return TgText.Line(Message, nowUtc, style);
             if (Tag != null) return "#" + Tag.Name;
             if (Account != null)
             {
@@ -65,6 +72,8 @@ namespace BarkPark
         public string Full(DateTime nowUtc)
         {
             var style = (TimeStyle)Look.Times;
+            if (Chat != null) return Line(nowUtc);
+            if (Message != null) return TgText.Full(Message, nowUtc, style);
             if (Tag != null) return Line(nowUtc);
             if (Account != null)
             {

@@ -22,6 +22,7 @@ namespace BarkPark
 
         Status SelectedPost()
         {
+            if (Selected != null && (Selected.Message != null || Selected.Chat != null)) { Speech.Say(S.TgNotYet); return null; }
             if (!Ready()) return null;
             var post = Selected == null ? null : Selected.Post;
             if (post == null) Speech.Say(S.NoPost);
@@ -54,11 +55,14 @@ namespace BarkPark
 
         void NewPost()
         {
+            // In Telegram, the same key writes a message to the chat.
+            if (IsTelegram(_current)) { TgWrite(false); return; }
             if (Ready()) Compose(S.NewPostTitle, null, "", "", DefaultVisibility);
         }
 
         void Reply()
         {
+            if (IsTelegram(_current)) { TgWrite(true); return; }
             var post = SelectedPost();
             if (post == null) return;
             // Everyone in the conversation, except you.

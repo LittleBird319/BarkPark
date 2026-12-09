@@ -1,0 +1,78 @@
+// Tests for Telegram: how its messages become words, without talking to Telegram.
+
+using System;
+using System.Linq;
+using BarkPark;
+using TL;
+
+static partial class Tests
+{
+    static void Telegram()
+    {
+        var now = new DateTime(2026, 1, 10, 12, 0, 0, DateTimeKind.Utc);
+        var sam = new User { id = 7, first_name = "Sam", last_name = "Lee" };
+        var dogs = new Chat { id = 9, title = "Dog club" };
+        var news = new Channel { id = 11, title = "News", flags = Channel.Flags.broadcast };
+        var big = new Channel { id = 12, title = "Big group", flags = Channel.Flags.megagroup };
+
+        Check(TelegramMap.Shown(sam) && TelegramMap.Shown(dogs) && TelegramMap.Shown(big), "people and groups are shown");
+        Check(!TelegramMap.Shown(news), "channels are left out");
+
+        var hello = new Message { id = 5, peer_id = new PeerUser { user_id = 7 }, message = "Hello", date = now.AddMinutes(-1) };
+        var m = TelegramMap.Message(hello, sam, null, 1);
+        Equal("u7", m.ChatKey, "chat key");
+        Equal("Sam Lee: Hello, 1 minute ago", TgText.Line(m, now, TimeStyle.Ago), "incoming line");
+        Check(!m.Mine, "not mine");
+
+        hello.flags = Message.Flags.out_;
+        Equal("You: Hello, 1 minute ago", TgText.Line(TelegramMap.Message(hello, sam, null, 1), now, TimeStyle.Ago), "my line");
+        hello.flags = 0;
+
+        Func<int, bool, string> audio = (seconds, voice) =>
+        {
+            hello.message = "";
+            hello.media = new MessageMediaDocument
+            {
+                document = new Document
+                {
+                    attributes = new DocumentAttribute[] { new DocumentAttributeAudio { duration = seconds, flags = voice ? DocumentAttributeAudio.Flags.voice : 0, title = voice ? null : "Song" } }
+                }
+            };
+            return TgText.Body(TelegramMap.Message(hello, sam, null, 1));
+        };
+        Equal("Voice message, 1 second", audio(1, true), "one second");
+        Equal("Voice message, 1 minute 5 seconds", audio(65, true), "minutes and seconds");
+        Equal("Audio Song, 2 minutes", audio(120, false), "music");
+
+        hello.media = new MessageMediaPhoto { ttl_seconds = 10 };
+        hello.message = "secret words";
+        Check(!TgText.Body(TelegramMap.Message(hello, sam, null, 1)).Contains("secret"), "view-once is not shown");
+        hello.media = null;
+        hello.message = "bye";
+        hello.ttl_period = 60;
+        Equal(hello.date.AddSeconds(60), TelegramMap.Message(hello, sam, null, 1).Expires.Value, "disappearing time");
+        Check(TelegramMap.Message(new MessageService { id = 1 }, sam, null, 1) == null, "joins and such are skipped");
+
+        var chat = new TgChat { Key = "c9", Title = "Dog club", IsGroup = true, Unread = 1, Last = new TgMessage { Sender = "Sam", Text = "Woof", Date = now.AddMinutes(-1) } };
+        Equal("Dog club, group, 1 unread message. Sam: Woof, 1 minute ago", TgText.Line(chat, now, TimeStyle.Ago), "one unread");
+        chat.Unread = 2;
+        Check(TgText.Line(chat, now, TimeStyle.Ago).Contains("2 unread messages"), "two unread");
+
+        var buffer = new Timeline("tg:u7", "Sam");
+        Func<int, Item> row = id => Item.Of(new TgMessage { Id = id });
+        buffer.AddMessages(new[] { row(3), row(2) });
+        buffer.AddMessages(new[] { row(1) });
+        buffer.AddMessages(new[] { row(4), row(3) });
+        Equal("4,3,2,1", string.Join(",", buffer.All.Select(i => i.Id)), "messages stay newest first, none twice");
+
+        var list = new Timeline("telegram", "Telegram chats");
+        list.SetChats(new[] { Item.Of(chat) });
+        var first = list.All[0];
+        list.SetChats(new[] { Item.Of(new TgChat { Key = "u7" }), Item.Of(new TgChat { Key = "c9" }) });
+        Check(ReferenceEquals(first, list.All[1]), "a chat row is kept when the list is refreshed");
+
+        // The library and its helpers load, and a connection can be set up and closed without signing in.
+        using (var service = new TelegramService(new TelegramAccount { ApiId = 1, ApiHash = new string('a', 32), Phone = "+15550000000" }, a => { }))
+            Check(service != null, "Telegram library loads");
+    }
+}
