@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 1.4
+
+- Fixed: screen readers announced the last buffer (such as Direct messages) when you switched to another one.
+
 ## Version 1.3
 
 - Bark Park now looks for a new version each time it opens, and asks before installing it.

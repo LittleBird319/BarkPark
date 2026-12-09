@@ -129,13 +129,28 @@ namespace BarkPark
 
         // ---- showing ----
 
+        /// <summary>
+        /// Makes the buffer list match, touching only what changed. Emptying and refilling it made the screen
+        /// reader announce the last buffer every time you switched.
+        /// </summary>
         void FillBufferList()
         {
             _showing = true;
             _bufferList.BeginUpdate();
-            _bufferList.Items.Clear();
-            foreach (var b in _buffers) _bufferList.Items.Add(b.Title);
-            _bufferList.SelectedIndex = _buffers.IndexOf(_current);
+            var rows = _bufferList.Items;
+            for (int i = 0; i < _buffers.Count; i++)
+            {
+                var title = _buffers[i].Title;
+                if (i >= rows.Count) rows.Add(title);
+                else if ((string)rows[i] != title)
+                {
+                    if (i + 1 < rows.Count && (string)rows[i + 1] == title) rows.RemoveAt(i);   // one was dismissed
+                    else rows[i] = title;
+                }
+            }
+            while (rows.Count > _buffers.Count) rows.RemoveAt(rows.Count - 1);
+            int at = _buffers.IndexOf(_current);
+            if (_bufferList.SelectedIndex != at) _bufferList.SelectedIndex = at;
             _bufferList.EndUpdate();
             _showing = false;
         }
