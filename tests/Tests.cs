@@ -57,6 +57,15 @@ static class Tests
         mk.Attachments.Add(new Media { Type = "gifv" });
         Check(PostText.MediaKind(mk) == "video", "video beats the rest");
         Check(PostText.MediaKind(new Status { Attachments = new System.Collections.Generic.List<Media> { new Media { Type = "image" } } }) == "picture", "picture kind");
+        var linkHtml = "<p>Great point! RE: <a href=\"https://mastodon.social/@sam/123456\" rel=\"nofollow\"><span class=\"invisible\">https://</span><span>mastodon.social/@sam/123456</span></a></p>";
+        var linker = new Status { Content = linkHtml, Account = new Account { DisplayName = "Jo", Acct = "jo" } };
+        Check(PostText.LinkedAddress(linker) == "https://mastodon.social/@sam/123456", "finds linked post");
+        Check(PostText.Full(linker, now).Contains("mastodon.social"), "address shown until the post is fetched");
+        linker.Linked = new Status { Content = "<p>Original words</p>", Account = new Account { DisplayName = "Sam", Acct = "sam" } };
+        var linked = PostText.Full(linker, now);
+        Check(linked.Contains("Quoting Sam: Original words") && !linked.Contains("mastodon.social") && linked.Contains("Great point!"), "linked quote shows original words: " + linked);
+        Check(PostText.Line(linker, now).Contains("Quoting Sam") && !PostText.Line(linker, now).Contains("RE:"), "linked quote in the list line");
+        Check(PostText.LinkedAddress(new Status { Content = "<p><a class=\"u-url mention\" href=\"https://x.org/@sam/1\">@sam</a> hi <a href=\"https://example.com/page\">a page</a></p>" }) == null, "mentions and ordinary links are not quotes");
         Check(PostText.Line(boost, now).StartsWith("alex boosted Sam: Look"), "boost");
         post.SpoilerText = "spoilers";
         var hidden = PostText.Line(post, now);

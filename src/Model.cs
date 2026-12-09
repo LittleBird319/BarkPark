@@ -74,6 +74,8 @@ namespace BarkPark
         [DataMember(Name = "content")] public string Content;
         [DataMember(Name = "spoiler_text")] public string SpoilerText;
         [DataMember(Name = "url")] public string Url;
+        /// <summary>The post a link in this post points to, once fetched: older-style quotes are just a web address.</summary>
+        public Status Linked;
         [DataMember(Name = "reblog")] public Status Reblog;
         [DataMember(Name = "media_attachments")] public List<Media> Attachments;
         [DataMember(Name = "visibility")] public string Visibility;

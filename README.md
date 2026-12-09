@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 1.9
+
+- Posts that quote another post by linking to it now show the original post's words in place of the web address ("Quoting Sam: ..."), in the list and in the full post. If the original can't be fetched, the web address stays.
+
 ## Version 1.8
 
 - Posts with media have their own sounds: a camera shutter for pictures, a music box for audio, a clapperboard for video. They play once when you arrow onto the post. Change or silence each in Options, Choose sounds.

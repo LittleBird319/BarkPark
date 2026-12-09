@@ -162,9 +162,51 @@ namespace BarkPark
             return b.Append(Totals(p, nowUtc)).ToString();
         }
 
+        static readonly Regex PostAddress = new Regex(
+            @"^https?://[^/?#]+/(@[^/?#]+/\d+|users/[^/?#]+/statuses/\d+|notice/[A-Za-z0-9]+|objects/[0-9a-fA-F-]+|notes/[a-z0-9]+|[^/?#]+/status/\d+)/?$",
+            RegexOptions.IgnoreCase);
+        static readonly Regex Anchor = new Regex(@"<a\s[^>]*>.*?</a>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        static readonly Regex Href = new Regex(@"href\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
+
+        /// <summary>The address of another post that this post links to (the old way of quoting), or null.</summary>
+        public static string LinkedAddress(Status post)
+        {
+            if (post == null || string.IsNullOrEmpty(post.Content)) return null;
+            if (post.Quote != null && post.Quote.QuotedStatus != null) return null;
+            foreach (Match a in Anchor.Matches(post.Content))
+            {
+                if (Regex.IsMatch(a.Value, @"class\s*=\s*[""'][^""']*(mention|hashtag)", RegexOptions.IgnoreCase)) continue;
+                var h = Href.Match(a.Value);
+                if (!h.Success) continue;
+                var url = WebUtility.HtmlDecode(h.Groups[1].Value);
+                if (PostAddress.IsMatch(url) && url != post.Url) return url;
+            }
+            return null;
+        }
+
+        /// <summary>The words of a post. Once the post it links to is known, the web address and a lone "RE:" are left out.</summary>
+        static string Words(Status post)
+        {
+            var html = post.Content;
+            if (post.Linked != null)
+            {
+                var address = LinkedAddress(post);
+                if (address != null)
+                    html = Anchor.Replace(html, m => { var h = Href.Match(m.Value); return h.Success && WebUtility.HtmlDecode(h.Groups[1].Value) == address ? "" : m.Value; });
+            }
+            var text = FromHtml(html);
+            if (post.Linked != null) text = Regex.Replace(text, @"(^|\s)RE:?[ \t]*(?=\n|$)", "$1").Trim();
+            return text;
+        }
+
+        static Status QuoteOf(Status post)
+        {
+            return post.Quote != null && post.Quote.QuotedStatus != null ? post.Quote.QuotedStatus : post.Linked;
+        }
+
         static string QuotedWho(Status post)
         {
-            var q = post.Quote == null ? null : post.Quote.QuotedStatus;
+            var q = QuoteOf(post);
             return q == null || q.Account == null ? "" : OneLine(q.Account.Name);
         }
 
@@ -190,7 +232,7 @@ namespace BarkPark
                 b.Append(S.ContentWarning(OneLine(post.SpoilerText).TrimEnd('.'))).Append(". ").Append(S.EnterToRead);
             else
             {
-                var text = OneLine(FromHtml(post.Content));
+                var text = OneLine(Words(post));
                 var media = Attachments(post);
                 b.Append(text);
                 if (media.Length > 0) b.Append(text.Length > 0 ? " " : "").Append(media);
@@ -220,11 +262,11 @@ namespace BarkPark
             if (post.Account != null) b.Append(" (@").Append(post.Account.Acct).Append(")");
             b.Append("\n");
             if (!string.IsNullOrWhiteSpace(post.SpoilerText)) b.Append(S.ContentWarning(OneLine(post.SpoilerText))).Append("\n");
-            var text = FromHtml(post.Content);
+            var text = Words(post);
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
-            var quote = post.Quote == null ? null : post.Quote.QuotedStatus;
+            var quote = QuoteOf(post);
             if (quote != null && QuotedWho(post).Length > 0)
             {
                 var said = OneLine(FromHtml(quote.Content));

@@ -122,7 +122,36 @@ namespace BarkPark
         }
 
         /// <summary>Gets new things. When you ask yourself, things you cleared can come back.</summary>
+        static readonly Dictionary<string, Task<Status>> Known = new Dictionary<string, Task<Status>>();
+
+        /// <summary>Fetches the posts that these ones link to, so a quote shows its words and not a web address. Waits a few seconds at most.</summary>
+        static async Task FillLinks(Mastodon api, List<Item> items)
+        {
+            var jobs = new List<Task>();
+            foreach (var post in items.Select(i => i.Post).Where(p => p != null && p.Linked == null).Take(40))
+            {
+                var url = PostText.LinkedAddress(post);
+                if (url == null) continue;
+                Task<Status> job;
+                lock (Known)
+                {
+                    if (!Known.TryGetValue(url, out job))
+                        Known[url] = job = Task.Run(async () => { try { return await api.Resolve(url).ConfigureAwait(false); } catch (Exception) { return null; } });
+                }
+                var target = post;
+                jobs.Add(job.ContinueWith(t => { if (t.Result != null && t.Result.Account != null) target.Linked = t.Result; }));
+            }
+            if (jobs.Count > 0) await Task.WhenAny(Task.WhenAll(jobs), Task.Delay(6000)).ConfigureAwait(false);
+        }
+
         public async Task<List<Item>> Load(Mastodon api, string myId, bool asked = true)
+        {
+            var items = await LoadCore(api, myId, asked);
+            await FillLinks(api, items);
+            return items;
+        }
+
+        async Task<List<Item>> LoadCore(Mastodon api, string myId, bool asked)
         {
             if (asked) _cleared.Clear();
             if (Kind == "thread" || Kind == "search")
@@ -168,6 +197,7 @@ namespace BarkPark
             var page = await api.Get(_older);
             var items = Merge(Items(page.Body), true);
             _older = page.Older;
+            await FillLinks(api, items);
             return items;
         }
 
