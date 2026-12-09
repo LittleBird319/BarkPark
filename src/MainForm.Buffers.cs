@@ -237,7 +237,7 @@ namespace BarkPark
             var post = item == null ? null : item.Post;
             Media picture = null;
             // Never before you've chosen to look: not behind a content warning or a sensitive mark.
-            if (!_settings.NoPictures && post != null && post.Attachments != null && !post.Sensitive && string.IsNullOrWhiteSpace(post.SpoilerText))
+            if (!InlinePictures && !_settings.NoPictures && post != null && post.Attachments != null && !post.Sensitive && string.IsNullOrWhiteSpace(post.SpoilerText))
                 picture = post.Attachments.FirstOrDefault(m => m.PreviewUrl != null && m.PreviewUrl.StartsWith("https://"));
             if (picture == null && _settings.Fun && !_settings.NoPictures)
             {

@@ -23,6 +23,7 @@ namespace BarkPark
         ToolStripMenuItem _autoReadItem, _startItem;
         TableLayoutPanel _table;
         bool _showing;
+        bool _inMenu;   // the menu bar or a menu is in use, so the arrow keys belong to it
 
         public MainForm()
         {
@@ -66,6 +67,12 @@ namespace BarkPark
             if (_settings.TextSize > 0) WindowState = FormWindowState.Maximized;
             Speech.Attach(_status);
 
+            Pictures.Start();
+            Pictures.Arrived += () => _list.Invalidate();
+            _list.DrawMode = DrawMode.OwnerDrawVariable;
+            _list.HorizontalScrollbar = false;
+            _list.MeasureItem += MeasureRow;
+            _list.DrawItem += DrawRow;
             _list.SelectedIndexChanged += (s, e) => { if (!_showing) ShowSelected(); };
             _list.DoubleClick += (s, e) => ReadSelected();
             _bufferList.SelectedIndexChanged += (s, e) =>
@@ -183,7 +190,8 @@ namespace BarkPark
                 Switch_(S.MenuSounds, !_settings.NoSounds, on => _settings.NoSounds = !on),
                 Item_(S.MenuChooseSounds, () => { using (var d = new SoundsDialog(_settings)) d.ShowDialog(this); SaveSettings(); }),
                 Item_(S.MenuSoundFolder, OpenSoundFolder),
-                Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; ShowSelected(); }),
+                Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; Redraw(); }),
+                Switch_(S.MenuInlinePictures, !_settings.NoInlinePictures, on => { _settings.NoInlinePictures = !on; Redraw(); }),
                 Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on));
 
             var help = Menu_(S.MenuHelp,
@@ -196,6 +204,10 @@ namespace BarkPark
             menu.Font = Font;
             foreach (ToolStripItem i in menu.Items) SizeItem(i);
             Look.Theme(menu);
+            // While the menu bar is in use the arrow keys, Enter and Escape are the menu's, not the lists'.
+            menu.MenuActivate += (s, e) => _inMenu = true;
+            menu.MenuDeactivate += (s, e) => _inMenu = false;
+            _inMenu = false;
             if (_menu != null) { Controls.Remove(_menu); _menu.Dispose(); }
             _menu = menu;
             Controls.Add(menu);
@@ -243,6 +255,7 @@ namespace BarkPark
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (_inMenu || (_menu != null && _menu.ContainsFocus)) return base.ProcessCmdKey(ref msg, keyData);
             if (_list.Focused)
             {
                 if (keyData == Keys.Left) { Step(-1); return true; }

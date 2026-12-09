@@ -192,6 +192,9 @@ namespace BarkPark
         public const string SoundCannot = "That sound couldn't be played.";
         public const string MenuSoundFolder = "Open my sounds f&older";
         public const string MenuPictures = "Show &pictures";
+        public const string PictureLoading = "Loading picture...";
+        public const string PictureMissing = "Picture not available";
+        public const string MenuInlinePictures = "Pictures in the &list, under their posts";
         public const string MenuCheckAtStart = "Check for updates when Bar&k Park opens";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";

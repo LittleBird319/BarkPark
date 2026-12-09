@@ -7,6 +7,11 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 2.2
+
+- Pictures now show inside the list, under their posts, so scrolling the list is like scrolling a feed (up to three per post, videos get a play mark). Turn this off with "Pictures in the list" in Options. The picture box beside the full post is used only for the dog in fun mode.
+- Fixed: in the menu bar, Left and Right now move from menu to menu straight away. Before, they changed buffers until you had opened a menu with Up or Down.
+
 ## Version 2.1
 
 - F1 opens the list of keyboard keys as a text file (Keyboard keys.txt, in the Bark Park folder in AppData), one key and what it does on each line, instead of a message box. Close the window to come back.

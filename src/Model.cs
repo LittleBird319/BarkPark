@@ -270,6 +270,7 @@ namespace BarkPark
         [DataMember] public bool NoSounds;
         [DataMember] public List<SoundChoice> SoundFiles;
         [DataMember] public bool NoPictures;
+        [DataMember] public bool NoInlinePictures;   // false: pictures show inside the list, under their posts
         [DataMember] public int TextSize;          // 0 normal, 1 larger, 2 largest
         [DataMember] public bool HighContrast;
         [DataMember] public List<string> ClearAtStart;   // buffers that open empty
