@@ -73,6 +73,14 @@ namespace BarkPark
         [DataMember(Name = "favourited")] public bool Favorited;
         [DataMember(Name = "reblogged")] public bool Boosted;
         [DataMember(Name = "bookmarked")] public bool Bookmarked;
+        /// <summary>The app it was posted from. Often missing: the server decides whether to tell.</summary>
+        [DataMember(Name = "application")] public PostingApp Application;
+    }
+
+    [DataContract]
+    public class PostingApp
+    {
+        [DataMember(Name = "name")] public string Name;
     }
 
     [DataContract]
@@ -183,6 +191,7 @@ namespace BarkPark
     {
         [DataMember] public bool NewestAtBottom;   // false: newest on top
         [DataMember] public int Times;             // a TimeStyle; 0: how long ago
+        [DataMember] public bool NoApp;            // false: say which app a post came from
         [DataMember] public bool NoAutoFetch;
         [DataMember] public bool Fun;
         [DataMember] public bool NoSounds;

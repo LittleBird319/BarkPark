@@ -103,8 +103,13 @@ namespace BarkPark
             return name;
         }
 
+        static string From(Status post, bool show)
+        {
+            return !show || post.Application == null ? "" : OneLine(post.Application.Name);
+        }
+
         /// <summary>The line in the timeline list. A content warning hides the post until it is opened.</summary>
-        public static string Line(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago)
+        public static string Line(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago, bool showApp = true)
         {
             var post = s.Reblog ?? s;
             var b = new StringBuilder(Who(s)).Append(": ");
@@ -125,11 +130,13 @@ namespace BarkPark
                 bool ended = line.EndsWith(".") || line.EndsWith("!") || line.EndsWith("?");
                 b.Append(ended ? " " : ", ").Append(age);
             }
+            var app = From(post, showApp);
+            if (app.Length > 0) b.Append(", from ").Append(app);
             return b.ToString();
         }
 
         /// <summary>The whole post, one thing per line.</summary>
-        public static string Full(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago)
+        public static string Full(Status s, DateTime nowUtc, TimeStyle style = TimeStyle.Ago, bool showApp = true)
         {
             var post = s.Reblog ?? s;
             var b = new StringBuilder(Who(s));
@@ -141,6 +148,8 @@ namespace BarkPark
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
             b.Append(When(post.CreatedAt, nowUtc, style));
+            var app = From(post, showApp);
+            if (app.Length > 0) b.Append("\nPosted from ").Append(app);
             return b.ToString().TrimEnd().Replace("\n", "\r\n");
         }
     }

@@ -56,10 +56,10 @@ namespace BarkPark
                 var what = S.Happened(Notification.Type);
                 var when = PostText.When(Notification.CreatedAt, nowUtc, style);
                 if (Status == null) return who + " " + what + ", " + when;
-                if (Notification.Type == "mention") return who + " " + what + ". " + PostText.Line(Status, nowUtc, style);
-                return who + " " + what + ", " + when + ": " + PostText.Line(Status, nowUtc, style);
+                if (Notification.Type == "mention") return who + " " + what + ". " + PostText.Line(Status, nowUtc, style, !Look.NoApp);
+                return who + " " + what + ", " + when + ": " + PostText.Line(Status, nowUtc, style, !Look.NoApp);
             }
-            return Status == null ? "" : PostText.Line(Status, nowUtc, style);
+            return Status == null ? "" : PostText.Line(Status, nowUtc, style, !Look.NoApp);
         }
 
         public string Full(DateTime nowUtc)
@@ -76,9 +76,9 @@ namespace BarkPark
             if (Notification != null)
             {
                 var first = (Notification.Account == null ? "" : PostText.OneLine(Notification.Account.Name)) + " " + S.Happened(Notification.Type) + ".";
-                return Status == null ? first : first + "\r\n" + PostText.Full(Status, nowUtc, style);
+                return Status == null ? first : first + "\r\n" + PostText.Full(Status, nowUtc, style, !Look.NoApp);
             }
-            return Status == null ? "" : PostText.Full(Status, nowUtc, style);
+            return Status == null ? "" : PostText.Full(Status, nowUtc, style, !Look.NoApp);
         }
 
         public override string ToString() { return Line(DateTime.UtcNow); }

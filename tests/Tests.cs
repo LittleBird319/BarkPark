@@ -58,6 +58,10 @@ static class Tests
         Check(PostText.Full(post, now).Contains("Look"), "full post shows text");
 
         var look = new Settings();
+        var from = Mastodon.Read<Status>(Encoding.UTF8.GetBytes("{\"content\":\"<p>Woof</p>\",\"application\":{\"name\":\"Bark Park\"}}"));
+        Check(PostText.Line(from, DateTime.UtcNow).EndsWith(", from Bark Park"), "app in the list");
+        Check(PostText.Full(from, DateTime.UtcNow).EndsWith("Posted from Bark Park"), "app in the full post");
+        Check(!PostText.Line(from, DateTime.UtcNow, TimeStyle.Ago, false).Contains("Bark Park"), "app can be hidden");
         var buffer = new Timeline("home", "Home");
         Func<int, Item> item = n => new Item { Id = n.ToString(), Status = new Status { Id = n.ToString(), Account = post.Account, Content = "<p>number " + n + " cats</p>" } };
         buffer.Merge(new List<Item> { item(4), item(3) }, true);

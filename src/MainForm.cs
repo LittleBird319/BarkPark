@@ -150,7 +150,9 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Choice_(S.MenuTimeAgo, () => SetTimes(TimeStyle.Ago), _settings.Times == 0),
                 Choice_(S.MenuTimeClock, () => SetTimes(TimeStyle.Clock), _settings.Times == 1),
-                Choice_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both), _settings.Times == 2));
+                Choice_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both), _settings.Times == 2),
+                new ToolStripSeparator(),
+                Switch_(S.MenuShowApp, !_settings.NoApp, on => { _settings.NoApp = !on; Redraw(); }));
 
             var options = Menu_(S.MenuOptions,
                 Item_(S.MenuFilters, EditFilters),

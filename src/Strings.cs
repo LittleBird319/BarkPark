@@ -46,6 +46,7 @@ namespace BarkPark
         public const string StateChosen = ", selected";
         public const string StateNotChosen = ", not selected";
         public const string MenuView = "&View";
+        public const string MenuShowApp = "Show which &app posted";
         public const string MenuNewestTop = "Newest posts on &top";
         public const string MenuNewestBottom = "Newest posts at the &bottom";
         public const string NowNewestTop = "Newest posts are now on top.";
