@@ -17,6 +17,8 @@ namespace BarkPark
         /// <summary>Everything fetched, newest first, before filters.</summary>
         public readonly List<Item> All = new List<Item>();
         public bool Loaded, Busy;
+        /// <summary>True once this run has applied "start empty".</summary>
+        public bool StartChecked;
         string _older, _newer;
         // What you cleared away, so an automatic check doesn't bring it straight back.
         readonly HashSet<string> _cleared = new HashSet<string>();
@@ -167,6 +169,14 @@ namespace BarkPark
             var items = Merge(Items(page.Body), true);
             _older = page.Older;
             return items;
+        }
+
+        /// <summary>For buffers that open empty: puts away what was fetched at start. Newer things still arrive.</summary>
+        public void StartEmpty()
+        {
+            _cleared.UnionWith(All.Select(i => i.Id));
+            All.Clear();
+            Place = null;
         }
 
         /// <summary>Empties the buffer. New things still arrive; older ones can be loaded again.</summary>

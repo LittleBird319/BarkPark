@@ -134,18 +134,19 @@ namespace BarkPark
             return (await Request(HttpMethod.Post, path, form == null ? null : Form(form), null).ConfigureAwait(false)).Body;
         }
 
-        async Task<byte[]> Send(HttpMethod method, string path, Dictionary<string, string> form)
+        public async Task<byte[]> Send(HttpMethod method, string path, Dictionary<string, string> form)
         {
             return (await Request(method, path, form == null ? null : Form(form), null).ConfigureAwait(false)).Body;
         }
 
         /// <summary>A new post or reply. The same key twice never posts twice.</summary>
-        public async Task<Status> Publish(string text, string replyTo, string warning, string visibility, IList<string> mediaIds, string key, bool sensitive = false, NewPoll poll = null)
+        public async Task<Status> Publish(string text, string replyTo, string warning, string visibility, IList<string> mediaIds, string key, bool sensitive = false, NewPoll poll = null, string quoteId = null)
         {
             var parts = new List<string> { "status=" + Escape(text), "visibility=" + Escape(visibility) };
             if (!string.IsNullOrEmpty(replyTo)) parts.Add("in_reply_to_id=" + Escape(replyTo));
             if (!string.IsNullOrEmpty(warning)) parts.Add("spoiler_text=" + Escape(warning));
             if (sensitive) parts.Add("sensitive=true");
+            if (!string.IsNullOrEmpty(quoteId)) parts.Add("quoted_status_id=" + Escape(quoteId));
             if (poll != null)
             {
                 foreach (var answer in poll.Answers) parts.Add("poll[options][]=" + Escape(answer));
@@ -287,6 +288,48 @@ namespace BarkPark
         {
             return Send(HttpMethod.Post, "/oauth/revoke", new Dictionary<string, string>
                 { { "client_id", s.ClientId }, { "client_secret", s.ClientSecret }, { "token", s.AccessToken } });
+        }
+
+        /// <summary>True when a server's version number is at least major.minor (so "4.5.1+glitch" is at least 4.5).</summary>
+        public static bool AtLeast(string version, int major, int minor)
+        {
+            var m = Regex.Match(version ?? "", @"^(\d+)\.(\d+)");
+            if (!m.Success) return false;
+            int a = int.Parse(m.Groups[1].Value), b = int.Parse(m.Groups[2].Value);
+            return a > major || (a == major && b >= minor);
+        }
+
+        /// <summary>Changes your name, bio, fields, whether followers must be approved, and optionally the pictures.</summary>
+        public async Task<Account> UpdateProfile(string name, string bio, bool locked, IList<ProfileField> fields, string avatar, string header)
+        {
+            using (var form = new MultipartFormDataContent())
+            {
+                Action<string, string> text = (k, v) => form.Add(new StringContent(v ?? "", Encoding.UTF8), "\"" + k + "\"");
+                text("display_name", name);
+                text("note", bio);
+                text("locked", locked ? "true" : "false");
+                for (int i = 0; i < 4; i++)
+                {
+                    var f = i < fields.Count ? fields[i] : new ProfileField();
+                    text("fields_attributes[" + i + "][name]", f.Name);
+                    text("fields_attributes[" + i + "][value]", f.Value);
+                }
+                var streams = new List<FileStream>();
+                try
+                {
+                    foreach (var pair in new[] { new[] { "avatar", avatar }, new[] { "header", header } })
+                    {
+                        if (string.IsNullOrEmpty(pair[1])) continue;
+                        var s = File.OpenRead(pair[1]);
+                        streams.Add(s);
+                        var part = new StreamContent(s);
+                        part.Headers.ContentType = new MediaTypeHeaderValue(MimeType(pair[1]));
+                        form.Add(part, "\"" + pair[0] + "\"", "\"" + pair[0] + Path.GetExtension(pair[1]).ToLowerInvariant() + "\"");
+                    }
+                    return Read<Account>((await Request(new HttpMethod("PATCH"), "/api/v1/accounts/update_credentials", form, null).ConfigureAwait(false)).Body);
+                }
+                finally { foreach (var s in streams) s.Dispose(); }
+            }
         }
 
         public Task<Account> Me() { return Get<Account>("/api/v1/accounts/verify_credentials"); }

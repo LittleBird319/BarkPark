@@ -193,6 +193,14 @@ static class Tests
         Equal("Poll: Cats 0 percent, Dogs 100 percent (your vote). 1 vote, closes in 1 hour.", PostText.PollLine(vote, now), "poll results");
         vote.Voted = false; vote.OwnVotes = null; vote.VotesCount = 2;
         Equal("Poll: Cats, Dogs. 2 votes, closes in 1 hour.", PostText.PollLine(vote, now), "results hidden until you vote");
+        Check(Mastodon.AtLeast("4.5.1+glitch", 4, 5), "4.5.1 supports quotes");
+        Check(Mastodon.AtLeast("5.0.0", 4, 5), "5.0 supports quotes");
+        Check(!Mastodon.AtLeast("4.4.9", 4, 5), "4.4 doesn't");
+        Check(!Mastodon.AtLeast(null, 4, 5), "unknown version doesn't");
+        await api.Publish("Me too", null, "", "public", null, "k3", false, null, "42");
+        Equal("status=Me%20too&visibility=public&quoted_status_id=42", forms.Last(), "quote post");
+        var quoted = new Status { Content = "<p>Hi</p>", Account = new Account { Id = "1", Username = "sam", Acct = "sam" }, Quote = new QuoteRef { State = "accepted", QuotedStatus = new Status { Content = "<p>Woof</p>", Account = new Account { Id = "2", Username = "pat", Acct = "pat" } } } };
+        Check(PostText.Full(quoted, now, TimeStyle.Ago, false).Contains("Quoting pat: Woof"), "quote is read");
         await api.Delete("7");
         Equal("DELETE /api/v1/statuses/7", forms.Last(), "delete");
         var file = Path.GetTempFileName() + ".png";

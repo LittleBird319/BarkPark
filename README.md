@@ -10,6 +10,12 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 ## Version 1.8
 
 - Follow requests: if your account is locked, accept or decline people from the Buffers menu.
+- Quote posts (Ctrl+Q), on servers that support them (Mastodon 4.5 and newer).
+- Make and change lists from the Buffers menu, and add someone to a list from About this person.
+- Edit your profile from the Account menu: name, bio, details, pictures, and whether people must ask to follow you.
+- Any buffer can start empty each time, so only new things show (Buffers menu).
+- View menu: bigger text, and high contrast white on black.
+- Fun mode shows a cartoon dog. Bark Park has a paw print icon.
 
 ## Version 1.7
 

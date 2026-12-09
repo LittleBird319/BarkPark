@@ -9,10 +9,10 @@ mkdir -p build dist
 REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/System.Net.Http.dll -r:$R/System.Runtime.Serialization.dll -r:$R/System.Xml.dll -r:$R/System.Security.dll -r:$R/Microsoft.CSharp.dll"
 mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Item.cs src/Filters.cs src/Timeline.cs tests/Tests.cs
 mono build/tests.exe
-mcs -target:winexe -langversion:7 -optimize+ $REFS -r:$R/System.Windows.Forms.dll -r:$R/System.Drawing.dll -r:$R/Accessibility.dll \
+mcs -target:winexe -langversion:7 -optimize+ -win32icon:src/BarkPark.ico $REFS -r:$R/System.Windows.Forms.dll -r:$R/System.Drawing.dll -r:$R/Accessibility.dll \
   -out:"build/Bark Park.exe" src/*.cs
 cp src/App.config "build/Bark Park.exe.config"
-makensis -V2 -DVERSION="$VERSION" -DBUILD="$(pwd)/build" -DOUTDIR="$(pwd)/dist" installer/BarkPark.nsi
+makensis -V2 -DVERSION="$VERSION" -DBUILD="$(pwd)/build" -DOUTDIR="$(pwd)/dist" -DICON="$(pwd)/src/BarkPark.ico" installer/BarkPark.nsi
 # The two files for a GitHub release, which the updater reads. GitHub dislikes spaces in names.
 ASSET="BarkPark-Setup-$VERSION.exe"
 cp "dist/Bark Park Setup $VERSION.exe" "dist/$ASSET"

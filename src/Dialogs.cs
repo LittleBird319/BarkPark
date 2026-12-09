@@ -15,9 +15,12 @@ namespace BarkPark
         public Dialog(string title, int width, int height)
         {
             Text = title;
-            Font = SystemFonts.MessageBoxFont;
+            Font = new Font(SystemFonts.MessageBoxFont.FontFamily, Look.DialogPoints);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(width, height);
+            var area = Screen.PrimaryScreen.WorkingArea;
+            float k = Look.DialogPoints / SystemFonts.MessageBoxFont.Size;
+            ClientSize = new Size(Math.Min((int)(width * k), area.Width - 80), Math.Min((int)(height * k), area.Height - 120));
+            Load += (s, e) => Look.Theme(this);
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false; MaximizeBox = false; ShowInTaskbar = false;
             Body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

@@ -20,21 +20,25 @@ namespace BarkPark
         readonly Timer _timer = new Timer { Interval = 60000 };
         readonly Settings _settings = Storage.LoadSettings();
         MenuStrip _menu;
-        ToolStripMenuItem _autoReadItem;
+        ToolStripMenuItem _autoReadItem, _startItem;
+        TableLayoutPanel _table;
         bool _showing;
 
         public MainForm()
         {
             Item.Look = _settings;
             S.Fun = _settings.Fun;
+            Look.Size = _settings.TextSize;
+            Look.High = _settings.HighContrast;
             Text = S.AppName;
-            Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 11f);
+            Font = new Font(SystemFonts.MessageBoxFont.FontFamily, Look.MainPoints);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(960, 600);
             StartPosition = FormStartPosition.CenterScreen;
 
             var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Padding = new Padding(6) };
-            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+            _table = table;
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, (int)(220 * Look.Scale)));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
@@ -58,6 +62,8 @@ namespace BarkPark
             Controls.Add(table);
             Controls.Add(_status);
             BuildMenu();
+            Look.Theme(this);
+            if (_settings.TextSize > 0) WindowState = FormWindowState.Maximized;
             Speech.Attach(_status);
 
             _list.SelectedIndexChanged += (s, e) => { if (!_showing) ShowSelected(); };
@@ -107,11 +113,13 @@ namespace BarkPark
         {
             var account = Menu_(S.MenuAccount,
                 Item_(S.MenuSignIn, DoSignIn, Keys.Control | Keys.N),
+                Item_(S.MenuProfile, EditProfile),
                 Item_(S.MenuSignOut, DoSignOut),
                 Item_(S.MenuExit, Close));
             var post = Menu_(S.MenuPost,
                 Item_(S.MenuNew, NewPost, Keys.Control | Keys.P),
                 Item_(S.MenuReply, Reply, Keys.Control | Keys.R),
+                Item_(S.MenuQuote, Quote, Keys.Control | Keys.Q),
                 Item_(S.MenuEdit, EditPost, Keys.Control | Keys.E),
                 Item_(S.MenuDelete, DeletePost, Keys.None, "Delete"),
                 Item_(S.MenuSwitch, SwitchVisibility, Keys.Control | Keys.Shift | Keys.P),
@@ -138,6 +146,7 @@ namespace BarkPark
             {
                 new ToolStripSeparator(),
                 Item_(S.MenuLists, Lists),
+                Item_(S.MenuManageLists, ManageLists),
                 Item_(S.MenuFollowedTags, FollowedTags),
                 Item_(S.MenuRequests, FollowRequests),
                 Item_(S.MenuSearch, Search, Keys.Control | Keys.F),
@@ -145,6 +154,7 @@ namespace BarkPark
                 Item_(S.MenuRefresh, async () => await Fetch(_current), Keys.F5),
                 Item_(S.MenuOlder, FetchOlder, Keys.Control | Keys.O),
                 _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), S.MenuAutoRead, AutoReads(_current)),
+                _startItem = Checked(Item_(S.MenuClearStart, ToggleStartEmpty), S.MenuClearStart, StartsEmpty(_current)),
                 Item_(S.MenuDismiss, Dismiss, Keys.Control | Keys.W),
                 Item_(S.MenuMoveUp, () => MoveBuffer(-1), Keys.None, "Shift+Left"),
                 Item_(S.MenuMoveDown, () => MoveBuffer(1), Keys.None, "Shift+Right"),
@@ -159,7 +169,12 @@ namespace BarkPark
                 Choice_(S.MenuTimeClock, () => SetTimes(TimeStyle.Clock), _settings.Times == 1),
                 Choice_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both), _settings.Times == 2),
                 new ToolStripSeparator(),
-                Switch_(S.MenuShowApp, !_settings.NoApp, on => { _settings.NoApp = !on; Redraw(); }));
+                Switch_(S.MenuShowApp, !_settings.NoApp, on => { _settings.NoApp = !on; Redraw(); }),
+                new ToolStripSeparator(),
+                Choice_(S.MenuTextNormal, () => SetTextSize(0), _settings.TextSize == 0),
+                Choice_(S.MenuTextLarger, () => SetTextSize(1), _settings.TextSize == 1),
+                Choice_(S.MenuTextLargest, () => SetTextSize(2), _settings.TextSize == 2),
+                Switch_(S.MenuContrast, _settings.HighContrast, on => { _settings.HighContrast = on; Look.High = on; Look.Theme(this); }));
 
             var options = Menu_(S.MenuOptions,
                 Item_(S.MenuFilters, EditFilters),
@@ -178,6 +193,9 @@ namespace BarkPark
 
             var menu = new MenuStrip();
             menu.Items.AddRange(new ToolStripItem[] { account, post, buffers, view, options, help });
+            menu.Font = Font;
+            foreach (ToolStripItem i in menu.Items) SizeItem(i);
+            Look.Theme(menu);
             if (_menu != null) { Controls.Remove(_menu); _menu.Dispose(); }
             _menu = menu;
             Controls.Add(menu);
@@ -185,6 +203,30 @@ namespace BarkPark
         }
 
         /// <summary>Rebuilds the menu after the current click has finished with it.</summary>
+        void SizeItem(ToolStripItem i)
+        {
+            i.Font = Font;
+            var m = i as ToolStripMenuItem;
+            if (m == null) return;
+            m.DropDown.Font = Font;
+            foreach (ToolStripItem d in m.DropDownItems) SizeItem(d);
+        }
+
+        void SetTextSize(int size)
+        {
+            _settings.TextSize = size;
+            Look.Size = size;
+            SaveSettings();
+            Font = new Font(SystemFonts.MessageBoxFont.FontFamily, Look.MainPoints);
+            _table.ColumnStyles[0].Width = (int)(220 * Look.Scale);
+            _picture.Width = (int)(220 * Look.Scale);
+            // Bigger text needs the room.
+            if (size == 0) { WindowState = FormWindowState.Normal; ClientSize = new Size(960, 600); CenterToScreen(); }
+            else WindowState = FormWindowState.Maximized;
+            MenuChanged();
+            Speech.Say(size == 0 ? S.MenuTextNormal : size == 1 ? S.MenuTextLarger : S.MenuTextLargest);
+        }
+
         void MenuChanged() { BeginInvoke((Action)BuildMenu); }
 
         ToolStripMenuItem Switch_(string text, bool on, Action<bool> set)

@@ -18,6 +18,7 @@ namespace BarkPark
         Mastodon _api;
         Account _me;
         int _limit = 500;
+        bool _canQuote;
         bool _checking;
 
         string MyServer { get { return _signIn == null ? "" : new Uri(_signIn.Server).Authority; } }
@@ -78,6 +79,7 @@ namespace BarkPark
             try
             {
                 var info = await api.Get<InstanceInfo>("/api/v2/instance");
+                _canQuote = Mastodon.AtLeast(info.Version, 4, 5);
                 ComposeDialog.Polls = info.Configuration != null && info.Configuration.Polls != null ? info.Configuration.Polls : new PollLimits();
                 if (info.Configuration != null && info.Configuration.Statuses != null && info.Configuration.Statuses.MaxCharacters > 0)
                     _limit = info.Configuration.Statuses.MaxCharacters;
@@ -163,6 +165,7 @@ namespace BarkPark
             FillBufferList();
             ShowList(false);
             if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));
+            if (_startItem != null) Checked(_startItem, S.MenuClearStart, StartsEmpty(b));
             if (say) Speech.Say(S.SwitchedTo(b.Title, _list.Items.Count));
         }
 
@@ -224,6 +227,21 @@ namespace BarkPark
             // Never before you've chosen to look: not behind a content warning or a sensitive mark.
             if (!_settings.NoPictures && post != null && post.Attachments != null && !post.Sensitive && string.IsNullOrWhiteSpace(post.SpoilerText))
                 picture = post.Attachments.FirstOrDefault(m => m.PreviewUrl != null && m.PreviewUrl.StartsWith("https://"));
+            if (picture == null && _settings.Fun && !_settings.NoPictures)
+            {
+                // Fun mode: a dog when there is no picture to show. Asleep when nothing is selected.
+                bool sleepy = item == null;
+                if ((string)_picture.Tag != (sleepy ? "dog-sleepy" : "dog-happy"))
+                {
+                    _picture.Tag = sleepy ? "dog-sleepy" : "dog-happy";
+                    var old = _picture.Image;
+                    _picture.Image = Look.Dog(220, sleepy);
+                    if (old != null) old.Dispose();
+                }
+                _picture.AccessibleName = sleepy ? S.DogSleepy : S.DogHappy;
+                _picture.Visible = true;
+                return;
+            }
             if (picture == null) { _picture.Visible = false; _picture.Tag = null; return; }
             _picture.Visible = true;
             _picture.AccessibleName = picture.Description ?? S.NoDescription;
@@ -332,6 +350,12 @@ namespace BarkPark
                 bool first = !b.Loaded;
                 var fresh = await b.Load(api, _me.Id, !quiet);
                 if (api != _api || !_buffers.Contains(b)) return nothing;
+                // Chosen buffers open empty: what was there at start is put away, and only newer things show.
+                if (!b.StartChecked)
+                {
+                    b.StartChecked = true;
+                    if (first && StartsEmpty(b)) { b.StartEmpty(); fresh = new List<Item>(); }
+                }
                 var shown = View(b);
                 var visible = fresh.Where(shown.Contains).ToList();
                 if (b == _current)
@@ -407,6 +431,20 @@ namespace BarkPark
         }
 
         // ---- auto-read ----
+
+        bool StartsEmpty(Timeline b) { return b != null && _settings.ClearAtStart != null && _settings.ClearAtStart.Contains(b.Key); }
+
+        void ToggleStartEmpty()
+        {
+            if (_current == null) { Speech.Say(S.NotSignedIn); return; }
+            if (_settings.ClearAtStart == null) _settings.ClearAtStart = new List<string>();
+            bool on = !_settings.ClearAtStart.Remove(_current.Key);
+            if (on) _settings.ClearAtStart.Add(_current.Key);
+            SaveSettings();
+            MenuChanged();
+            var name = S.ClearStartName + _current.Title;
+            Speech.Say(on ? S.On(name) : S.Off(name));
+        }
 
         bool AutoReads(Timeline b) { return b != null && _settings.AutoRead != null && _settings.AutoRead.Contains(b.Key); }
 

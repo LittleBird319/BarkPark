@@ -20,6 +20,7 @@ namespace BarkPark
 
         /// <summary>Only filled in for your own account.</summary>
         [DataMember(Name = "source")] public AccountSource Source;
+        [DataMember(Name = "locked")] public bool Locked;
 
         public string Name { get { return string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName.Trim(); } }
     }
@@ -28,6 +29,16 @@ namespace BarkPark
     public class AccountSource
     {
         [DataMember(Name = "privacy")] public string Privacy;
+        /// <summary>Your bio as you typed it, not as HTML.</summary>
+        [DataMember(Name = "note")] public string Note;
+        [DataMember(Name = "fields")] public List<ProfileField> Fields;
+    }
+
+    [DataContract]
+    public class ProfileField
+    {
+        [DataMember(Name = "name")] public string Name;
+        [DataMember(Name = "value")] public string Value;
     }
 
     [DataContract]
@@ -115,6 +126,7 @@ namespace BarkPark
     public class QuoteRef
     {
         [DataMember(Name = "state")] public string State;
+        [DataMember(Name = "quoted_status")] public Status QuotedStatus;
     }
 
     /// <summary>A post as it was typed, for editing.</summary>
@@ -184,6 +196,7 @@ namespace BarkPark
     public class InstanceInfo
     {
         [DataMember(Name = "configuration")] public InstanceConfiguration Configuration;
+        [DataMember(Name = "version")] public string Version;
     }
 
     [DataContract]
@@ -255,6 +268,9 @@ namespace BarkPark
         [DataMember] public bool NoSounds;
         [DataMember] public List<SoundChoice> SoundFiles;
         [DataMember] public bool NoPictures;
+        [DataMember] public int TextSize;          // 0 normal, 1 larger, 2 largest
+        [DataMember] public bool HighContrast;
+        [DataMember] public List<string> ClearAtStart;   // buffers that open empty
         [DataMember] public bool NoUpdateCheck;    // false: look for a new version when Bark Park opens
         [DataMember] public List<BufferName> Buffers;
         [DataMember] public List<string> AutoRead;

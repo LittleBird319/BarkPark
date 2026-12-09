@@ -16,6 +16,11 @@ Unicode true
 !define EXE "Bark Park.exe"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BarkPark"
 
+!ifdef ICON
+  Icon "${ICON}"
+  UninstallIcon "${ICON}"
+!endif
+
 Name "${APP}"
 OutFile "${OUTDIR}/Bark Park Setup ${VERSION}.exe"
 RequestExecutionLevel user

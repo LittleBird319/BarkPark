@@ -94,6 +94,61 @@ namespace BarkPark
         public const string DeclineRequest = "Decline";
         public static string Accepted(string who) { return who + " can now follow you."; }
         public static string Declined(string who) { return "Declined " + who + "."; }
+        // lists
+        public const string MenuManageLists = "&Make and change lists...";
+        public const string ManageListsTitle = "Your lists";
+        public const string ListNew = "Make a new list";
+        public const string ListNameLabel = "List &name:";
+        public static string ListMade(string t) { return "List " + t + " made."; }
+        public const string ListOpen = "Open this list";
+        public const string ListMembers = "See who is on it, or take someone off";
+        public const string ListAddPerson = "Add someone from the people you follow";
+        public const string ListRename = "Rename it";
+        public const string ListDelete = "Delete it";
+        public static string ListEmpty(string t) { return "Nobody is on " + t + " yet."; }
+        public static string ListMembersTitle(string t) { return "On " + t + ". Choose someone to take off."; }
+        public static string RemoveFromListQuestion(string who, string list) { return "Take " + who + " off " + list + "?"; }
+        public static string RemovedFromList(string who, string list) { return who + " is off " + list + "."; }
+        public static string ListRenamed(string t) { return "Renamed to " + t + "."; }
+        public static string DeleteListQuestion(string t) { return "Delete the list " + t + "? The people on it stay followed."; }
+        public static string ListDeleted(string t) { return t + " deleted."; }
+        public const string ListAddPersonTitle = "Add someone to the list";
+        public const string ListFindLabel = "Part of their &name or username:";
+        public const string NoOneFollowedMatches = "Nobody you follow matches that. A list can only hold people you follow.";
+        public static string AddedToList(string who, string list) { return who + " added to " + list + "."; }
+        public const string NoListsYet = "You don't have any lists yet. Make one from the Buffers menu.";
+        public static string AddToWhichList(string who) { return "Add " + who + " to which list?"; }
+        public const string PersonToList = "Add to a list";
+        // profile
+        public const string MenuProfile = "Edit my &profile...";
+        public const string ProfileTitle = "Your profile";
+        public const string ProfileName = "&Name:";
+        public const string ProfileBio = "&About you:";
+        public const string ProfileLocked = "&People must ask before they follow me";
+        public static string ProfileFieldLabel(int n) { return "Detail " + n + " label, such as Website:"; }
+        public static string ProfileFieldValue(int n) { return "Detail " + n + " text:"; }
+        public const string ProfileAvatar = "Choose a profile pic&ture...";
+        public const string ProfileHeader = "Choose a &header picture...";
+        public static string ProfileAvatarChosen(string f) { return "Profile picture: " + f + "..."; }
+        public static string ProfileHeaderChosen(string f) { return "Header picture: " + f + "..."; }
+        public static string PictureChosen(string f) { return "Chosen: " + f + "."; }
+        public const string ProfileSaved = "Profile saved.";
+        // quotes
+        public const string MenuQuote = "&Quote this post...";
+        public const string NoQuotes = "Your server doesn't support quote posts yet.";
+        public const string NoQuoteDirect = "A direct message can't be quoted.";
+        public static string QuoteTitle(string who) { return "Quote " + who; }
+        public static string Quoting(string who) { return "Quoting " + who; }
+        // starting empty
+        public const string MenuClearStart = "Start this buffer em&pty each time";
+        public const string ClearStartName = "Start empty for ";
+        // looks
+        public const string MenuTextNormal = "Text size: normal";
+        public const string MenuTextLarger = "Text size: larger";
+        public const string MenuTextLargest = "Text size: largest";
+        public const string MenuContrast = "High contrast (white on black)";
+        public const string DogHappy = "A happy cartoon dog";
+        public const string DogSleepy = "A sleepy cartoon dog. Nothing here yet.";
         public const string MenuHashtag = "Follow or open a &hashtag...";
         public const string MenuMedia = "Play or &view attachments...";
         public const string MenuOpen = "Open in &web browser";
@@ -322,6 +377,7 @@ namespace BarkPark
             "Control+E: edit your post. Delete: delete your post.\r\n" +
             "Control+Shift+P: switch between public and private, while writing or on your own post.\r\n" +
             "Follow requests (if your account is locked) are in the Buffers menu.\r\n" +
+            "Control+Q: quote a post.\r\n" +
             "Control+V: vote in a poll, or see its results. To make a poll, use Add a poll when writing (Alt+L).\r\n" +
             "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
             "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +

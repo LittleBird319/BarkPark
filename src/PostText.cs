@@ -147,6 +147,12 @@ namespace BarkPark
             return b.Append(Totals(p, nowUtc)).ToString();
         }
 
+        static string QuotedWho(Status post)
+        {
+            var q = post.Quote == null ? null : post.Quote.QuotedStatus;
+            return q == null || q.Account == null ? "" : OneLine(q.Account.Name);
+        }
+
         static string Who(Status s)
         {
             var post = s.Reblog ?? s;
@@ -175,6 +181,8 @@ namespace BarkPark
                 if (media.Length > 0) b.Append(text.Length > 0 ? " " : "").Append(media);
                 var poll = PollLine(post.Poll, nowUtc);
                 if (poll.Length > 0) b.Append(" ").Append(poll);
+                var quoted = QuotedWho(post);
+                if (quoted.Length > 0) b.Append(" ").Append(S.Quoting(quoted)).Append(".");
             }
             var age = When(post.CreatedAt, nowUtc, style);
             if (age.Length > 0)
@@ -201,6 +209,12 @@ namespace BarkPark
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
+            var quote = post.Quote == null ? null : post.Quote.QuotedStatus;
+            if (quote != null && QuotedWho(post).Length > 0)
+            {
+                var said = OneLine(FromHtml(quote.Content));
+                b.Append(S.Quoting(QuotedWho(post))).Append(": ").Append(said).Append("\n");
+            }
             var poll = PollLines(post.Poll, nowUtc);
             if (poll.Length > 0) b.Append(poll).Append("\n");
             b.Append(When(post.CreatedAt, nowUtc, style));

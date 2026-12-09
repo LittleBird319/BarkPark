@@ -32,12 +32,24 @@ namespace BarkPark
 
         string DefaultVisibility { get { return _me.Source == null || _me.Source.Privacy == null ? "public" : _me.Source.Privacy; } }
 
-        void Compose(string title, string replyTo, string start, string warning, string visibility)
+        void Compose(string title, string replyTo, string start, string warning, string visibility, string quoteId = null)
         {
-            using (var d = new ComposeDialog(_api, _limit, title, replyTo, start, warning, visibility))
+            using (var d = new ComposeDialog(_api, _limit, title, replyTo, start, warning, visibility) { QuoteId = quoteId })
                 if (d.ShowDialog(this) != DialogResult.OK) return;
             Sounds.Play("sent");
             Speech.Say(S.Posted);
+        }
+
+        void Quote()
+        {
+            if (!Ready()) return;
+            var post = SelectedPost();
+            if (post == null) return;
+            if (!_canQuote) { Speech.Say(S.NoQuotes); return; }
+            if (post.Visibility == "direct") { Speech.Say(S.NoQuoteDirect); return; }
+            // Quoting a followers-only post keeps the new post followers only.
+            var visibility = post.Visibility == "private" ? "private" : DefaultVisibility == "direct" ? "public" : DefaultVisibility;
+            Compose(S.QuoteTitle(post.Account.Name), null, "", "", visibility, post.Id);
         }
 
         void NewPost()
@@ -189,7 +201,8 @@ namespace BarkPark
             if (to == null) { Speech.Say(S.NoSwitchDirect); return; }
             // A poll's votes and a quoted post would be lost.
             if (post.Poll != null) { Speech.Say(S.NoSwitchPoll); return; }
-            if (post.Quote != null) { Speech.Say(S.NoSwitchQuote); return; }
+            var quoteId = post.Quote == null || post.Quote.QuotedStatus == null ? null : post.Quote.QuotedStatus.Id;
+            if (post.Quote != null && quoteId == null) { Speech.Say(S.NoSwitchQuote); return; }
             var words = PostText.OneLine(PostText.FromHtml(post.Content));
             if (words.Length > 100) words = words.Substring(0, 100) + "...";
             if (MessageBox.Show(this, S.SwitchQuestion(to, words), S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
@@ -210,7 +223,7 @@ namespace BarkPark
                     {
                         try
                         {
-                            await api.Publish(source.Text ?? "", post.InReplyTo, source.SpoilerText, to, ids, key, post.Sensitive);
+                            await api.Publish(source.Text ?? "", post.InReplyTo, source.SpoilerText, to, ids, key, post.Sensitive, null, quoteId);
                             break;
                         }
                         catch (MastodonException ex)
@@ -291,12 +304,14 @@ namespace BarkPark
                 var block = r.Blocking ? S.PersonUnblock : S.PersonBlock;
                 var choices = new List<string> { S.PersonPosts, S.PersonFollowing, S.PersonFollowers };
                 if (who.Id != _me.Id) choices.AddRange(new[] { follow, mute, block });
+                choices.Add(S.PersonToList);
                 var title = who.Name + (r.FollowedBy ? ". " + S.FollowsYou(who.Name) : "");
                 int choice = Ask.Choose(this, title, choices);
                 if (choice < 0 || api != _api) return;
                 if (choice == 0) Open("user:" + who.Id, S.PostsOf(who.Name));
                 else if (choice == 1) Open("following:" + who.Id, S.FollowingOf(who.Name));
                 else if (choice == 2) Open("followers:" + who.Id, S.FollowersOf(who.Name));
+                else if (choices[choice] == S.PersonToList) await PutOnList(who);
                 else
                 {
                     var word = choices[choice];
@@ -395,6 +410,32 @@ namespace BarkPark
                     Speech.Say(yes ? S.Accepted(PostText.OneLine(people[i].Name)) : S.Declined(PostText.OneLine(people[i].Name)));
                     await Task.Delay(1500);
                 }
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
+        async void EditProfile()
+        {
+            if (!Ready()) return;
+            var api = _api;
+            try
+            {
+                // Fresh, so the bio and details are what the server has now.
+                var me = await api.Me();
+                if (api != _api) return;
+                _me = me;
+                Account saved;
+                using (var d = new ProfileDialog(me))
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    Speech.Say(S.Saving);
+                    saved = await api.UpdateProfile(d.DisplayName, d.Bio, d.Locked, d.Fields, d.Avatar, d.Header);
+                }
+                if (api != _api) return;
+                _me = saved;
+                Text = S.AppName + " - @" + saved.Acct;
+                Sounds.Play("sent");
+                Speech.Say(S.ProfileSaved);
             }
             catch (Exception ex) { if (api == _api) Failed(ex); }
         }

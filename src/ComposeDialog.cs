@@ -34,6 +34,8 @@ namespace BarkPark
         bool _sending, _sent;
         Status _editing;
         NewPoll _poll;
+        /// <summary>The post being quoted, if any.</summary>
+        public string QuoteId;
         Button _pollButton;
 
         /// <summary>What the server allows in a poll.</summary>
@@ -181,7 +183,7 @@ namespace BarkPark
                     ids.Add(a.Id);
                 }
                 var warning = _warning.Text.Trim();
-                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key, _sensitive, _poll);
+                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key, _sensitive, _poll, QuoteId);
                 else Edited = await _api.Edit(_editing.Id, text, warning, _editing.Sensitive || warning.Length > 0, ids);
                 _sent = true;
                 if (!IsDisposed) DialogResult = DialogResult.OK;
