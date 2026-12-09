@@ -53,7 +53,8 @@ namespace BarkPark
             var names = _settings.Buffers ?? new[] { "home", "mentions", "notifications", "messages" }.Select(k => new BufferName { Key = k }).ToList();
             if (!names.Any(n => n.Key == "home")) names.Insert(0, new BufferName { Key = "home" });
             foreach (var n in names) _buffers.Add(new Timeline(n.Key, TitleFor(n.Key, n.Title)));
-            Switch(_buffers[0], false);
+            // Always open on home, wherever you have moved it to.
+            Switch(_buffers.First(b => b.Key == "home"), false);
             Speech.Say(S.Fetching);
             if (!await WhoAmI(api)) return;
             await Fetch(_current);

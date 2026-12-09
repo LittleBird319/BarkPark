@@ -78,7 +78,26 @@ namespace BarkPark
         }
 
         void Ended(object sender, EventArgs e) { try { _player.Stop(); } catch (Exception) { } _playing = false; }
-        void Broke(object sender, EventArgs e) { _playing = false; Speech.Say(S.MediaFailed); }
+        void Broke(object sender, EventArgs e)
+        {
+            _playing = false;
+            string why = "";
+            try { dynamic args = e; Exception inner = args.ErrorException; if (inner != null) why = inner.Message; } catch (Exception) { }
+            var kind = _address == null ? "" : System.IO.Path.GetExtension(_address.AbsolutePath).TrimStart('.');
+            Record("The player could not open " + (_address == null ? "(no address)" : _address.AbsoluteUri) + ": " + why);
+            Speech.Say(S.MediaFailedBecause(kind, why));
+        }
+
+        static void Record(string text)
+        {
+            try
+            {
+                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + text + "\r\n\r\n");
+            }
+            catch (Exception) { }
+        }
 
         static string Described(Media m) { return string.IsNullOrWhiteSpace(m.Description) ? S.NoDescription : PostText.OneLine(m.Description); }
 
@@ -118,14 +137,8 @@ namespace BarkPark
         void Trouble(Exception ex)
         {
             _playing = false;
-            try
-            {
-                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
-                System.IO.Directory.CreateDirectory(folder);
-                System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + ex + "\r\n\r\n");
-            }
-            catch (Exception) { }
-            Speech.Say(S.MediaFailed);
+            Record(ex.ToString());
+            Speech.Say(S.MediaFailedBecause("", ex.GetType().Name + ": " + ex.Message));
         }
 
         void PlayPause()

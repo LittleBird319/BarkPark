@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 2.0
+
+- Bark Park always opens on your home buffer, even if you have moved it down the list.
+
 ## Version 1.9
 
 - Posts that quote another post by linking to it now show the original post's words in place of the web address ("Quoting Sam: ..."), in the list and in the full post. If the original can't be fetched, the web address stays.
