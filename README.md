@@ -7,6 +7,11 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 2.3
+
+- New keys for the person on the selected row: Ctrl+Shift+F follows or unfollows, Ctrl+Shift+B blocks or unblocks (it asks before blocking), Ctrl+Shift+M mutes or unmutes, and Ctrl+Shift+H filters (hides) or unfilters. On a boost, Bark Park asks which person.
+- Ctrl+Shift+U lists everyone you have blocked, muted or filtered, so you can undo it after their posts are gone.
+
 ## Version 2.2
 
 - Pictures now show inside the list, under their posts, so scrolling the list is like scrolling a feed (up to three per post, videos get a play mark). Turn this off with "Pictures in the list" in Options. The picture box beside the full post is used only for the dog in fun mode.

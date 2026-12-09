@@ -137,6 +137,11 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuThread, Thread_, Keys.Control | Keys.T),
                 Item_(S.MenuPerson, Person, Keys.Control | Keys.I),
+                Item_(S.MenuFollow, ToggleFollow, Keys.Control | Keys.Shift | Keys.F),
+                Item_(S.MenuBlock, ToggleBlock, Keys.Control | Keys.Shift | Keys.B),
+                Item_(S.MenuMute, ToggleMute, Keys.Control | Keys.Shift | Keys.M),
+                Item_(S.MenuFilterPerson, ToggleFilter, Keys.Control | Keys.Shift | Keys.H),
+                Item_(S.MenuHiddenPeople, HiddenPeople, Keys.Control | Keys.Shift | Keys.U),
                 Item_(S.MenuHashtag, Hashtags, Keys.Control | Keys.H),
                 Item_(S.MenuMedia, ShowMedia, Keys.Control | Keys.M),
                 Item_(S.MenuOpen, OpenInBrowser, Keys.None, "Ctrl+Enter"));

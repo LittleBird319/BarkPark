@@ -324,6 +324,172 @@ namespace BarkPark
             catch (Exception ex) { Failed(ex); }
         }
 
+        // ---- one-key follow, block, mute and filter ----
+
+        bool _personBusy;
+
+        /// <summary>Does something to whoever the selected row is about, without opening the person menu.</summary>
+        async void ForPerson(Func<Mastodon, Account, Task> act)
+        {
+            if (!Ready() || _personBusy) return;
+            var item = Selected;
+            var people = new List<Account>();
+            if (item != null)
+            {
+                if (item.Person != null) people.Add(item.Person);
+                // A boost has two people: who wrote it and who boosted it.
+                if (item.Status != null && item.Status.Reblog != null && item.Status.Account != null &&
+                    people.All(a => a.Id != item.Status.Account.Id)) people.Add(item.Status.Account);
+            }
+            if (people.Count == 0) { Speech.Say(S.NoPersonHere); return; }
+            people.RemoveAll(a => a.Id == _me.Id);
+            if (people.Count == 0) { Speech.Say(S.ThatIsYou); return; }
+            var api = _api;
+            _personBusy = true;
+            try
+            {
+                int which = people.Count == 1 ? 0 : Ask.Choose(this, S.PersonWhich, people.Select(a => a.Name + " (@" + a.Acct + ")").ToList());
+                if (which >= 0 && api == _api) await act(api, people[which]);
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+            finally { _personBusy = false; }
+        }
+
+        static async Task<Relationship> RelationTo(Mastodon api, Account who)
+        {
+            var list = await api.Get<List<Relationship>>("/api/v1/accounts/relationships?id[]=" + Uri.EscapeDataString(who.Id));
+            return list.FirstOrDefault() ?? new Relationship();
+        }
+
+        static Task ChangeRelation(Mastodon api, Account who, string what)
+        {
+            return api.Post("/api/v1/accounts/" + Uri.EscapeDataString(who.Id) + "/" + what);
+        }
+
+        void ToggleFollow()
+        {
+            ForPerson(async (api, who) =>
+            {
+                var r = await RelationTo(api, who);
+                if (api != _api) return;
+                bool undo = r.Following || r.Requested;
+                await ChangeRelation(api, who, undo ? "unfollow" : "follow");
+                if (undo) { Speech.Say(r.Following ? S.Done(S.PersonUnfollow, who.Name) : S.RequestCancelled(who.Name)); return; }
+                // A locked account only gets a request, so say which happened.
+                var now = await RelationTo(api, who);
+                Speech.Say(now.Requested ? S.RequestSent(who.Name) : S.Done(S.PersonFollow, who.Name));
+            });
+        }
+
+        void ToggleBlock()
+        {
+            ForPerson(async (api, who) =>
+            {
+                var r = await RelationTo(api, who);
+                if (api != _api) return;
+                if (!r.Blocking && MessageBox.Show(this, S.BlockQuestion(who.Name), S.AppName, MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                await ChangeRelation(api, who, r.Blocking ? "unblock" : "block");
+                Speech.Say(S.Done(r.Blocking ? S.PersonUnblock : S.PersonBlock, who.Name));
+            });
+        }
+
+        void ToggleMute()
+        {
+            ForPerson(async (api, who) =>
+            {
+                var r = await RelationTo(api, who);
+                if (api != _api) return;
+                await ChangeRelation(api, who, r.Muting ? "unmute" : "mute");
+                Speech.Say(S.Done(r.Muting ? S.PersonUnmute : S.PersonMute, who.Name));
+            });
+        }
+
+        static bool FiltersPerson(Filter f, string acct)
+        {
+            return f.Type == (int)FilterType.Person && string.Equals(f.Value, acct, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Filtering is Bark Park's own hiding: the server and the other person aren't told.</summary>
+        void ToggleFilter()
+        {
+            ForPerson((api, who) =>
+            {
+                if (_settings.Filters == null) _settings.Filters = new List<Filter>();
+                bool undo = _settings.Filters.RemoveAll(f => FiltersPerson(f, who.Acct)) > 0;
+                if (!undo) _settings.Filters.Add(new Filter { Type = (int)FilterType.Person, Value = who.Acct });
+                SaveSettings();
+                RedrawInPlace();
+                Speech.Say(undo ? S.Unfiltered(who.Name) : S.FilteredNow(who.Name));
+                return Task.FromResult(0);
+            });
+        }
+
+        /// <summary>Redraws and stays at the same spot, even if the selected row is now hidden.</summary>
+        void RedrawInPlace()
+        {
+            int at = _list.SelectedIndex;
+            var was = Selected;
+            Redraw();
+            if (was != null && !_list.Items.Contains(was) && at >= 0 && _list.Items.Count > 0)
+                _list.SelectedIndex = Math.Min(at, _list.Items.Count - 1);
+        }
+
+        static async Task<List<Account>> AllPeople(Mastodon api, string path)
+        {
+            var all = new List<Account>();
+            var address = path;
+            for (int pages = 0; address != null && pages < 10; pages++)
+            {
+                var page = await api.Get(address);
+                all.AddRange(Mastodon.Read<List<Account>>(page.Body));
+                address = page.Older;
+            }
+            return all;
+        }
+
+        /// <summary>Blocked, muted and filtered people drop out of the timelines, so they are undone from here.</summary>
+        async void HiddenPeople()
+        {
+            if (!Ready() || _personBusy) return;
+            var api = _api;
+            _personBusy = true;
+            try
+            {
+                var blocked = await AllPeople(api, "/api/v1/blocks?limit=80");
+                var muted = await AllPeople(api, "/api/v1/mutes?limit=80");
+                if (api != _api) return;
+                var rows = new List<string>();
+                var acts = new List<Func<Task>>();
+                Action<string, Account, string, string> add = (row, who, what, done) =>
+                {
+                    rows.Add(row + ": " + who.Name + " (@" + who.Acct + ")");
+                    acts.Add(async () => { await ChangeRelation(api, who, what); Speech.Say(S.Done(done, who.Name)); });
+                };
+                foreach (var a in blocked) add(S.PersonUnblock, a, "unblock", S.PersonUnblock);
+                foreach (var a in muted) add(S.PersonUnmute, a, "unmute", S.PersonUnmute);
+                var filtered = (_settings.Filters ?? new List<Filter>()).Where(f => f.Type == (int)FilterType.Person).ToList();
+                foreach (var f in filtered)
+                {
+                    var filter = f;
+                    rows.Add(S.Unfilter + ": @" + filter.Value);
+                    acts.Add(() =>
+                    {
+                        _settings.Filters.Remove(filter);
+                        SaveSettings();
+                        RedrawInPlace();
+                        Speech.Say(S.Unfiltered("@" + filter.Value));
+                        return Task.FromResult(0);
+                    });
+                }
+                if (rows.Count == 0) { Speech.Say(S.NoHiddenPeople); return; }
+                int which = Ask.Choose(this, S.HiddenPeopleTitle, rows);
+                if (which >= 0 && api == _api) await acts[which]();
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+            finally { _personBusy = false; }
+        }
+
         // ---- hashtags, lists, search ----
 
         void OpenTag(string name) { Open("tag:" + name.ToLowerInvariant(), "#" + name); }

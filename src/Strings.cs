@@ -279,6 +279,20 @@ namespace BarkPark
         public const string PersonBlock = "Block";
         public const string PersonUnblock = "Unblock";
         public static string Done(string what, string who) { return what + ": " + who + "."; }
+        public const string MenuFollow = "Foll&ow or unfollow";
+        public const string MenuBlock = "Bloc&k or unblock";
+        public const string MenuMute = "M&ute or unmute";
+        public const string MenuFilterPerson = "F&ilter or unfilter this person";
+        public const string MenuHiddenPeople = "Peop&le I've blocked, muted or filtered...";
+        public const string HiddenPeopleTitle = "Choose someone to unblock, unmute or unfilter";
+        public const string NoHiddenPeople = "You haven't blocked, muted or filtered anyone.";
+        public const string Unfilter = "Unfilter";
+        public static string FilteredNow(string who) { return "Filtered: " + who + "."; }
+        public static string Unfiltered(string who) { return "Unfiltered: " + who + "."; }
+        public const string NoPersonHere = "Select a post or a person first.";
+        public const string ThatIsYou = "That's you.";
+        public static string RequestSent(string who) { return "Follow request sent to " + who + "."; }
+        public static string RequestCancelled(string who) { return "Follow request to " + who + " cancelled."; }
         public static string FollowsYou(string who) { return who + " follows you."; }
         public static string BlockQuestion(string who) { return "Block " + who + "?"; }
         public static string PostsOf(string who) { return "Posts by " + who; }
@@ -407,6 +421,11 @@ namespace BarkPark
             "\r\n" +
             "People and topics\r\n" +
             "Control+I: about this person (their posts, follow, mute, block)\r\n" +
+            "Control+Shift+F: follow or unfollow\r\n" +
+            "Control+Shift+B: block or unblock\r\n" +
+            "Control+Shift+M: mute or unmute\r\n" +
+            "Control+Shift+H: filter (hide) or unfilter this person\r\n" +
+            "Control+Shift+U: list of people you've blocked, muted or filtered, to undo\r\n" +
             "Control+T: show the conversation\r\n" +
             "Control+H: hashtags\r\n" +
             "Control+F: search\r\n" +
