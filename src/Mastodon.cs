@@ -36,7 +36,7 @@ namespace BarkPark
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "1.2";
+        public const string Version = "1.3";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".

@@ -197,7 +197,7 @@ namespace BarkPark
         [DataMember] public bool NoSounds;
         [DataMember] public List<SoundChoice> SoundFiles;
         [DataMember] public bool NoPictures;
-        [DataMember] public bool CheckUpdatesAtStart;
+        [DataMember] public bool NoUpdateCheck;    // false: look for a new version when Bark Park opens
         [DataMember] public List<BufferName> Buffers;
         [DataMember] public List<string> AutoRead;
         [DataMember] public List<Filter> Filters;

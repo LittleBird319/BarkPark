@@ -162,7 +162,7 @@ namespace BarkPark
                 Item_(S.MenuChooseSounds, () => { using (var d = new SoundsDialog(_settings)) d.ShowDialog(this); SaveSettings(); }),
                 Item_(S.MenuSoundFolder, OpenSoundFolder),
                 Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; ShowSelected(); }),
-                Switch_(S.MenuCheckAtStart, _settings.CheckUpdatesAtStart, on => _settings.CheckUpdatesAtStart = on));
+                Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on));
 
             var help = Menu_(S.MenuHelp,
                 Item_(S.MenuKeys, () => MessageBox.Show(this, S.Keys, S.AppName), Keys.F1),

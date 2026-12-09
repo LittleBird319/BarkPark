@@ -27,6 +27,7 @@ namespace BarkPark
 
         static HttpClient Client()
         {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;   // GitHub needs it
             var c = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BarkPark/" + Mastodon.Version);
             return c;

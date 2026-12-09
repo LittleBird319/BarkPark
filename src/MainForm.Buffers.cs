@@ -40,7 +40,7 @@ namespace BarkPark
             _signIn = Storage.Load();
             if (_signIn == null) Speech.Say(S.Welcome);
             else await Connect();
-            if (_settings.CheckUpdatesAtStart) await CheckUpdate(false);
+            if (!_settings.NoUpdateCheck) await CheckUpdate(false);
         }
 
         async Task Connect()
