@@ -45,6 +45,22 @@ namespace BarkPark
         public const string AlreadyFirst = "Already at the top.";
         public const string AlreadyLast = "Already at the bottom.";
         public static string Moved(string title, int place, int all) { return title + " moved. Now " + place + " of " + all + "."; }
+        public const string MenuSwitch = "&Switch public or private...";
+        public static string Who(string code) { return code == "private" ? "private, followers only" : "public"; }
+        public static string NowWho(string code) { return code == "private" ? "Private, followers only." : "Public."; }
+        public const string NoSwitchWhileEditing = "Who can see a post can't be changed by editing it. Close this window, then press Control+Shift+P on the post.";
+        public const string NoSwitchDirect = "This is a direct message, so it stays that way.";
+        public const string NoSwitchPoll = "This post has a poll, and posting it again would lose the votes. You can delete it with the Delete key.";
+        public const string NoSwitchQuote = "This post quotes another one, and Bark Park can't post a quote again yet. You can delete it with the Delete key.";
+        public static string SwitchQuestion(string to, string words)
+        {
+            return "Delete this post and post it again as " + Who(to) + "?\r\n\r\n" +
+                "The new copy has a new time and no favorites, boosts or replies." +
+                (to == "private" ? " People may already have seen the public one." : " Everyone will be able to see it.") +
+                (words.Length > 0 ? "\r\n\r\n" + words : "");
+        }
+        public static string Reposted(string to) { return "Posted again as " + Who(to) + "."; }
+        public const string SwitchFailed = "The old post is deleted, but the new one didn't go out. Your words will open in a new post window so you can try again.\r\n\r\n";
         public const string MenuHashtag = "Follow or open a &hashtag...";
         public const string MenuMedia = "Play or &view attachments...";
         public const string MenuOpen = "Open in &web browser";
@@ -271,6 +287,7 @@ namespace BarkPark
             "\r\nPosting:\r\n" +
             "Control+P: new post. Control+R: reply.\r\n" +
             "Control+E: edit your post. Delete: delete your post.\r\n" +
+            "Control+Shift+P: switch between public and private, while writing or on your own post.\r\n" +
             "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
             "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +
             "\r\nPeople and topics:\r\n" +

@@ -76,12 +76,20 @@ namespace BarkPark
         /// <summary>The app it was posted from. Often missing: the server decides whether to tell.</summary>
         [DataMember(Name = "application")] public PostingApp Application;
         [DataMember(Name = "poll")] public PollRef Poll;
+        // Only used to tell whether a post quotes another one.
+        [DataMember(Name = "quote")] public QuoteRef Quote;
     }
 
     [DataContract]
     public class PollRef
     {
         [DataMember(Name = "id")] public string Id;
+    }
+
+    [DataContract]
+    public class QuoteRef
+    {
+        [DataMember(Name = "state")] public string State;
     }
 
     /// <summary>A post as it was typed, for editing.</summary>

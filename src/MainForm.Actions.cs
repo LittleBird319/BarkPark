@@ -110,15 +110,86 @@ namespace BarkPark
             {
                 await api.Delete(post.Id);
                 if (api != _api) return;
-                int at = _list.SelectedIndex;
-                foreach (var b in _buffers) b.All.RemoveAll(i => i.Status != null && (i.Status.Id == post.Id || i.Post.Id == post.Id));
-                if (_current != null) _current.Place = null;
-                ShowList(false);
-                // Stay where you were, not back at the newest.
-                if (_list.Items.Count > 0 && at >= 0) _list.SelectedIndex = Math.Min(at, _list.Items.Count - 1);
+                Forget(post);
                 Speech.Say(S.Deleted);
             }
             catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
+        /// <summary>Takes a deleted post out of every buffer.</summary>
+        void Forget(Status post)
+        {
+            int at = _list.SelectedIndex;
+            foreach (var b in _buffers) b.All.RemoveAll(i => i.Status != null && (i.Status.Id == post.Id || i.Post.Id == post.Id));
+            if (_current != null) _current.Place = null;
+            ShowList(false);
+            // Stay where you were, not back at the newest.
+            if (_list.Items.Count > 0 && at >= 0) _list.SelectedIndex = Math.Min(at, _list.Items.Count - 1);
+        }
+
+        bool _switching;
+
+        /// <summary>
+        /// Mastodon can't change who sees a post, so this deletes it and posts it again with the other setting.
+        /// </summary>
+        async void SwitchVisibility()
+        {
+            if (_switching) return;
+            var post = OwnPost();
+            if (post == null) return;
+            var to = Mastodon.Switched(post.Visibility);
+            if (to == null) { Speech.Say(S.NoSwitchDirect); return; }
+            // A poll's votes and a quoted post would be lost.
+            if (post.Poll != null) { Speech.Say(S.NoSwitchPoll); return; }
+            if (post.Quote != null) { Speech.Say(S.NoSwitchQuote); return; }
+            var words = PostText.OneLine(PostText.FromHtml(post.Content));
+            if (words.Length > 100) words = words.Substring(0, 100) + "...";
+            if (MessageBox.Show(this, S.SwitchQuestion(to, words), S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var api = _api;
+            _switching = true;
+            try
+            {
+                // Get the words before deleting anything.
+                var source = await api.Get<StatusSource>("/api/v1/statuses/" + Uri.EscapeDataString(post.Id) + "/source");
+                await api.Delete(post.Id);
+                if (api == _api) Forget(post);
+                var ids = (post.Attachments ?? new List<Media>()).Select(m => m.Id).ToList();
+                var key = Guid.NewGuid().ToString();
+                try
+                {
+                    for (int attempt = 1; ; attempt++)
+                    {
+                        try
+                        {
+                            await api.Publish(source.Text ?? "", post.InReplyTo, source.SpoilerText, to, ids, key, post.Sensitive);
+                            break;
+                        }
+                        catch (MastodonException ex)
+                        {
+                            // The server frees the old post's attachments a moment after deleting it.
+                            if (ex.Code != 422 || ids.Count == 0 || attempt >= 6) throw;
+                        }
+                        await Task.Delay(attempt * 1000);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Sounds.Play("error");
+                    MessageBox.Show(this, S.SwitchFailed + ex.Message, S.AppName);
+                    var text = (source.Text ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n");
+                    using (var d = new ComposeDialog(api, _limit, S.NewPostTitle, post.InReplyTo, text, source.SpoilerText, to))
+                    {
+                        d.Rescue(post, key);
+                        if (d.ShowDialog(this) != DialogResult.OK) return;
+                    }
+                }
+                Sounds.Play("sent");
+                Speech.Say(S.Reposted(to));
+                if (api == _api && _current != null) await Fetch(_current, true);
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+            finally { _switching = false; }
         }
 
         async void Toggle(string what)

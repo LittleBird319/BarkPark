@@ -178,6 +178,10 @@ static class Tests
         Equal("status=Hi%20%26%20bye&visibility=private&in_reply_to_id=5&spoiler_text=cw&media_ids[]=m1", forms.Last(), "publish");
         await api.Edit("7", "Fixed typo", "", false, new[] { "m1" });
         Equal("status=Fixed%20typo&spoiler_text=&sensitive=false&media_ids[]=m1", forms.Last(), "edit keeps attachments");
+        Equal("private", Mastodon.Switched("public"), "public switches to private");
+        Equal("private", Mastodon.Switched("unlisted"), "quiet public switches to private");
+        Equal("public", Mastodon.Switched("private"), "private switches to public");
+        Equal(null, Mastodon.Switched("direct"), "direct stays");
         await api.Delete("7");
         Equal("DELETE /api/v1/statuses/7", forms.Last(), "delete");
         var file = Path.GetTempFileName() + ".png";

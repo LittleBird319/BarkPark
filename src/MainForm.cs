@@ -114,6 +114,7 @@ namespace BarkPark
                 Item_(S.MenuReply, Reply, Keys.Control | Keys.R),
                 Item_(S.MenuEdit, EditPost, Keys.Control | Keys.E),
                 Item_(S.MenuDelete, DeletePost, Keys.None, "Delete"),
+                Item_(S.MenuSwitch, SwitchVisibility, Keys.Control | Keys.Shift | Keys.P),
                 Item_(S.MenuBoost, () => Toggle("reblog"), Keys.Control | Keys.B),
                 Item_(S.MenuFavorite, () => Toggle("favourite"), Keys.Control | Keys.L),
                 Item_(S.MenuBookmark, () => Toggle("bookmark"), Keys.Control | Keys.K),

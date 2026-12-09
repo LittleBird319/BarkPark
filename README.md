@@ -7,6 +7,11 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 1.6
+
+- Ctrl+Shift+P switches between public and private (followers only), while you write.
+- On your own post, Ctrl+Shift+P deletes it and posts it again with the other setting, after asking.
+
 ## Version 1.5
 
 - Edit your own posts (Ctrl+E) and delete them (Delete key).

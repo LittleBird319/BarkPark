@@ -22,7 +22,8 @@ namespace BarkPark
         readonly Mastodon _api;
         readonly string _replyTo;
         readonly int _limit;
-        readonly string _key = Guid.NewGuid().ToString();
+        string _key = Guid.NewGuid().ToString();
+        bool _sensitive;
         readonly TextBox _text = new TextBox { Multiline = true, Height = 130, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true };
         readonly TextBox _warning = new TextBox();
         readonly ComboBox _who = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -74,6 +75,30 @@ namespace BarkPark
             _originalFiles = Files();
         }
 
+        /// <summary>
+        /// For a post that was deleted to be posted again but didn't go out: put its attachments back,
+        /// and ask before throwing any of it away.
+        /// </summary>
+        public void Rescue(Status post, string key)
+        {
+            _key = key;
+            _sensitive = post.Sensitive;
+            _original = "";
+            _originalWarning = "";
+            if (post.Attachments != null)
+                foreach (var m in post.Attachments)
+                    _files.Items.Add(new Attachment { Id = m.Id, File = S.AlreadyAttached(m.Type), Description = m.Description ?? "" });
+        }
+
+        void SwitchWho()
+        {
+            if (_editing != null) { Speech.Say(S.NoSwitchWhileEditing); return; }
+            var to = Mastodon.Switched(Codes[_who.SelectedIndex]);
+            if (to == null) { Speech.Say(S.NoSwitchDirect); return; }
+            _who.SelectedIndex = Array.IndexOf(Codes, to);
+            Speech.Say(S.NowWho(to));
+        }
+
         string Files() { return string.Join("|", _files.Items.Cast<Attachment>().Select(a => a.Id ?? a.File)); }
 
         /// <summary>Counted the way Mastodon does: links count as 23, and a mention's server doesn't count.</summary>
@@ -90,6 +115,7 @@ namespace BarkPark
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.Enter)) { Send(); return true; }
+            if (keyData == (Keys.Control | Keys.Shift | Keys.P)) { SwitchWho(); return true; }
             if (keyData == Keys.F2) { Speech.Say(_count.Text); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -133,7 +159,7 @@ namespace BarkPark
                     ids.Add(a.Id);
                 }
                 var warning = _warning.Text.Trim();
-                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key);
+                if (_editing == null) await _api.Publish(text, _replyTo, warning, Codes[_who.SelectedIndex], ids, _key, _sensitive);
                 else Edited = await _api.Edit(_editing.Id, text, warning, _editing.Sensitive || warning.Length > 0, ids);
                 _sent = true;
                 if (!IsDisposed) DialogResult = DialogResult.OK;
