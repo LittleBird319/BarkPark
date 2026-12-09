@@ -1,6 +1,8 @@
-These sounds are short cuts from the Internet Archive item Red_Library_Animals_Dogs,
+These sounds are short cuts from the Internet Archive items listed below,
 marked there as public domain (CC0 1.0).
 https://archive.org/details/Red_Library_Animals_Dogs
+https://archive.org/details/Red_Library_Bells_Horns_Whistles
+https://archive.org/details/Red_Library_Doors
 
 startup.wav  - Medium Dog Barks (R29-50)
 mention.wav  - Small Dog Barks (R29-52)
@@ -8,3 +10,7 @@ message.wav  - Puppy Barking and Howling (R01-74)
 boost.wav    - Hound Dog Baying and Howling (R01-12)
 favorite.wav - Dog Panting (R01-19)
 error.wav    - Dog Whimpering (R01-13)
+update.wav   - Dog Lapping (R01-21)
+newpost.wav  - Small Bell (R04-36)
+open.wav     - Screen Door (R09-29)
+dismiss.wav  - Screen Door (R09-29)

@@ -2,6 +2,11 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 0.9
+
+- New sounds: a little bell for new posts, a screen door for opening and dismissing buffers,
+  and a dog lapping water when you get new or older things.
+
 ## Version 0.8
 
 - Menu choices now say whether they are on or off, or selected or not selected.

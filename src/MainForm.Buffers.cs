@@ -254,6 +254,7 @@ namespace BarkPark
                 b = new Timeline(key, TitleFor(key, title));
                 _buffers.Add(b);
                 RememberBuffers();
+                Sounds.Play("open");
             }
             Switch(b, true);
             _list.Focus();
@@ -270,6 +271,7 @@ namespace BarkPark
             _current = null;
             Switch(_buffers[Math.Min(i, _buffers.Count - 1)], false);
             RememberBuffers();
+            Sounds.Play("dismiss");
             Speech.Say(S.Dismissed(gone.Title) + " " + S.SwitchedTo(_current.Title, _list.Items.Count));
         }
 
@@ -311,6 +313,8 @@ namespace BarkPark
                 if (!quiet)
                     Speech.Say(first ? (visible.Count == 0 ? S.NothingHere : S.Loaded(visible.Count))
                                      : visible.Count == 0 ? S.NothingNew : S.NewItems(visible.Count, b.Title));
+                // Only when you asked: automatic checks have their own sounds, and a new buffer has just made one.
+                if (!quiet && !first && visible.Count > 0) Sounds.Play("update");
                 if (!first && AutoReads(b)) ReadAloud(b, visible);
                 return first ? nothing : visible;
             }
@@ -337,6 +341,7 @@ namespace BarkPark
                 var shown = View(b);
                 int count = older.Count(shown.Contains);
                 if (b == _current) ShowList(true);
+                if (count > 0) Sounds.Play("update");
                 Speech.Say(count == 0 ? S.NoOlder : S.OlderItems(count));
             }
             catch (Exception ex) { if (api == _api) Failed(ex); }

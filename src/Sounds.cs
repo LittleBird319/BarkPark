@@ -1,6 +1,6 @@
 // Bark Park - sounds. For each event the first of these is used: the file you picked in "Choose sounds",
 // a .wav with the event's name in your sounds folder, a dog sound in the Media folder of Windows, one that
-// came with Bark Park (for boosts this comes before the Media folder), and last a standard Windows sound.
+// came with Bark Park (for some events this comes before the Media folder), and last a standard Windows sound.
 // Media folder suggestions are only names: your files are never copied or shared.
 // Every sound goes along with words, so nothing is sound-only.
 
@@ -14,10 +14,11 @@ namespace BarkPark
 {
     static class Sounds
     {
-        public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error" };
+        public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error", "open", "dismiss", "update" };
 
         static readonly string[] Words = { "Bark Park opens", "New posts arrive", "Someone mentions you", "A direct message arrives",
-            "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work" };
+            "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work",
+            "You open a new buffer", "You dismiss a buffer", "You get new or older things in a buffer" };
 
         // The first that exists is used: a dog-park choice if you have it, otherwise one Windows comes with.
         static readonly string[][] Suggested =
@@ -30,8 +31,13 @@ namespace BarkPark
             new[] { "WHOOSH.WAV", "Windows Notify Calendar.wav" },
             new[] { "howler.wav", "tada.wav" },
             new[] { "big kiss.wav", "Windows Ding.wav" },
-            new[] { "uh-oh.WAV", "Windows Error.wav" }
+            new[] { "uh-oh.WAV", "Windows Error.wav" },
+            new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" },
+            new[] { "Windows Minimize.wav", "Windows Minimize.wav" },
+            new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" }
         };
+
+        static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update" };
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park", "Sounds"); } }
 
@@ -54,9 +60,9 @@ namespace BarkPark
             var mine = Path.Combine(Folder, name + ".wav");
             var included = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds", name + ".wav");
             var media = Suggested[Array.IndexOf(Names, name)].Select(f => Path.Combine(WindowsMedia, f)).ToArray();
-            // A dog sound you already have beats the included one, except for boosts, which always howl.
+            // A dog sound you already have beats the included one. For these events the included one comes first.
             var places = new List<string> { mine, media[0], included, media[1] };
-            if (name == "boost") places = new List<string> { mine, included, media[0], media[1] };
+            if (IncludedFirst.Contains(name)) places = new List<string> { mine, included, media[0], media[1] };
             return places.FirstOrDefault(File.Exists);
         }
 
