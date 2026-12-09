@@ -1,27 +1,39 @@
 // Bark Park - viewing pictures and playing sound and video. Nothing plays until you ask.
-// Playing uses the player built into Windows (WPF's MediaElement), loaded only when this window opens.
+// Playing: the file is fetched to a temporary folder and played with Windows' own media command interface (winmm).
+// If that can't play it, the default player on your computer opens it instead.
 
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BarkPark
 {
     class MediaDialog : Dialog
     {
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+        static extern int mciSendString(string command, StringBuilder reply, int replySize, IntPtr callback);
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+        static extern bool mciGetErrorString(int error, StringBuilder text, int size);
+
         readonly List<Media> _media;
         readonly ListBox _list = new ListBox { Height = 60 };
         readonly TextBox _description = new TextBox { Multiline = true, ReadOnly = true, Height = 60, ScrollBars = ScrollBars.Vertical };
         readonly Panel _screen = new Panel { Height = 260 };
         readonly PictureBox _picture = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
-        const string Wpf = ", Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35";
-        readonly Control _host;
-        readonly dynamic _player;
         readonly NumericUpDown _volume = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 10, Value = 80 };
         readonly Button _play, _back, _ahead;
-        bool _playing;
+        readonly Timer _watch = new Timer { Interval = 500 };
+        readonly Dictionary<string, string> _files = new Dictionary<string, string>();
+        readonly string _folder = Path.Combine(Path.GetTempPath(), "Bark Park media");
+        const string Alias = "barkparkmedia";
+        bool _playing, _open, _busy;
         Uri _address;
 
         public MediaDialog(List<Media> media) : base(S.MediaTitle, 520, 600)
@@ -32,17 +44,8 @@ namespace BarkPark
             Add(_list, S.MediaList);
             Add(_description, S.PostText);
             _description.AccessibleName = "Description";
-            _host = (Control)Create("System.Windows.Forms.Integration.ElementHost, WindowsFormsIntegration");
-            _host.Dock = DockStyle.Fill;
-            _host.TabStop = false;
-            object player = Create("System.Windows.Controls.MediaElement, PresentationFramework");
-            Set(player, "LoadedBehavior", "Manual");
-            Set(player, "UnloadedBehavior", "Close");
-            _player = player;
             _screen.Controls.Add(_picture);
-            _screen.Controls.Add(_host);
             Add(_screen);
-            _host.GetType().GetProperty("Child").SetValue(_host, player, null);
             _play = Button(S.PlayButton, (s, e) => PlayPause());
             _back = Button(S.BackButton, (s, e) => Skip(-10));
             _ahead = Button(S.AheadButton, (s, e) => Skip(10));
@@ -52,51 +55,11 @@ namespace BarkPark
             var close = Button(S.CloseButton, null, DialogResult.Cancel);
             Buttons(browser, close);
             CancelButton = close;
-            _player.Volume = 0.8;
-            _volume.ValueChanged += (s, e) => _player.Volume = (double)_volume.Value / 100;
-            On(player, "MediaEnded", "Ended");
-            On(player, "MediaFailed", "Broke");
+            _volume.ValueChanged += (s, e) => Volume();
+            _watch.Tick += (s, e) => Watch();
             _list.SelectedIndexChanged += (s, e) => ShowSelected();
             _list.SelectedIndex = 0;
-            FormClosed += (s, e) => { try { _player.Close(); } catch (Exception) { } };
-        }
-
-        static object Create(string type) { return Activator.CreateInstance(Type.GetType(type + Wpf, true)); }
-
-        static void Set(object target, string property, string value)
-        {
-            var p = target.GetType().GetProperty(property);
-            p.SetValue(target, Enum.Parse(p.PropertyType, value), null);
-        }
-
-        void On(object target, string name, string method)
-        {
-            var e = target.GetType().GetEvent(name);
-            var handler = Delegate.CreateDelegate(e.EventHandlerType, this,
-                typeof(MediaDialog).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance));
-            e.AddEventHandler(target, handler);
-        }
-
-        void Ended(object sender, EventArgs e) { try { _player.Stop(); } catch (Exception) { } _playing = false; }
-        void Broke(object sender, EventArgs e)
-        {
-            _playing = false;
-            string why = "";
-            try { dynamic args = e; Exception inner = args.ErrorException; if (inner != null) why = inner.Message; } catch (Exception) { }
-            var kind = _address == null ? "" : System.IO.Path.GetExtension(_address.AbsolutePath).TrimStart('.');
-            Record("The player could not open " + (_address == null ? "(no address)" : _address.AbsoluteUri) + ": " + why);
-            Speech.Say(S.MediaFailedBecause(kind, why));
-        }
-
-        static void Record(string text)
-        {
-            try
-            {
-                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
-                System.IO.Directory.CreateDirectory(folder);
-                System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + text + "\r\n\r\n");
-            }
-            catch (Exception) { }
+            FormClosed += (s, e) => { _watch.Stop(); Stop(); try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); } catch (Exception) { } };
         }
 
         static string Described(Media m) { return string.IsNullOrWhiteSpace(m.Description) ? S.NoDescription : PostText.OneLine(m.Description); }
@@ -109,21 +72,57 @@ namespace BarkPark
 
         Media Current { get { return _list.SelectedIndex < 0 ? null : _media[_list.SelectedIndex]; } }
 
+        // ---- the media command interface ----
+
+        static string Say(string command, out int error)
+        {
+            var reply = new StringBuilder(128);
+            error = mciSendString(command, reply, reply.Capacity, IntPtr.Zero);
+            return reply.ToString();
+        }
+
+        static string Reason(int error)
+        {
+            var text = new StringBuilder(256);
+            return mciGetErrorString(error, text, text.Capacity) ? text.ToString() : "error " + error;
+        }
+
+        static string Ask(string command) { int e; return Say(command, out e); }
+
+        void Stop()
+        {
+            _playing = false;
+            if (!_open) return;
+            _open = false;
+            Ask("close " + Alias);
+        }
+
+        void Volume()
+        {
+            if (_open) Ask("setaudio " + Alias + " volume to " + (int)(_volume.Value * 10));
+        }
+
+        /// <summary>When a file reaches its end, it goes back to the start, ready to play again.</summary>
+        void Watch()
+        {
+            if (!_open || !_playing) return;
+            if (Ask("status " + Alias + " mode") == "stopped") { _playing = false; Ask("seek " + Alias + " to start"); }
+        }
+
+        bool IsPicture { get { var m = Current; return m != null && m.Type == "image"; } }
+
         void ShowSelected()
         {
             var m = Current;
             if (m == null) return;
-            try { _player.Close(); } catch (Exception) { }
-            _playing = false;
+            Stop();
             _description.Text = Described(m);
             bool picture = m.Type == "image";
             _picture.Visible = picture;
-            _host.Visible = !picture;
             _play.Enabled = _back.Enabled = _ahead.Enabled = !picture;
             var address = _address = Web(m.Url) ?? Web(m.RemoteUrl);
             if (address == null) return;
             if (picture) _picture.LoadAsync((Web(m.PreviewUrl) ?? address).AbsoluteUri);
-            else { try { _player.Source = address; } catch (Exception ex) { Trouble(ex); } }
         }
 
         /// <summary>Nothing to play yet: the server may still be processing a file that was just uploaded.</summary>
@@ -134,33 +133,85 @@ namespace BarkPark
             return true;
         }
 
-        void Trouble(Exception ex)
+        void Record(string text)
         {
-            _playing = false;
-            Record(ex.ToString());
-            Speech.Say(S.MediaFailedBecause("", ex.GetType().Name + ": " + ex.Message));
-        }
-
-        void PlayPause()
-        {
-            if (NotReady()) return;
             try
             {
-                if (_playing) _player.Pause(); else _player.Play();
-                _playing = !_playing;
+                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");
+                Directory.CreateDirectory(folder);
+                File.AppendAllText(Path.Combine(folder, "errors.txt"), DateTime.Now + "\r\n" + text + "\r\n\r\n");
             }
-            catch (Exception ex) { Trouble(ex); }
+            catch (Exception) { }
+        }
+
+        async Task<string> Fetch()
+        {
+            string have;
+            var key = _address.AbsoluteUri;
+            if (_files.TryGetValue(key, out have) && File.Exists(have)) return have;
+            Directory.CreateDirectory(_folder);
+            var ext = Path.GetExtension(_address.AbsolutePath);
+            if (string.IsNullOrEmpty(ext) || ext.Length > 6) ext = ".mp3";
+            var path = Path.Combine(_folder, "file" + _files.Count + ext);
+            Speech.Say(S.MediaGetting);
+            using (var web = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            using (var response = await web.GetAsync(_address, HttpCompletionOption.ResponseHeadersRead))
+            {
+                response.EnsureSuccessStatusCode();
+                using (var to = File.Create(path))
+                    await (await response.Content.ReadAsStreamAsync()).CopyToAsync(to);
+            }
+            _files[key] = path;
+            return path;
+        }
+
+        bool Load(string path)
+        {
+            Stop();
+            int error;
+            var video = Current != null && (Current.Type == "video" || Current.Type == "gifv");
+            Say("open \"" + path + "\" alias " + Alias + (video ? " style child parent " + _screen.Handle.ToInt64() : ""), out error);
+            if (error != 0) { Record("Could not open " + path + ": " + Reason(error)); return false; }
+            _open = true;
+            Ask("set " + Alias + " time format milliseconds");
+            if (video) Ask("put " + Alias + " destination at 0 0 " + _screen.ClientSize.Width + " " + _screen.ClientSize.Height);
+            Volume();
+            return true;
+        }
+
+        async void PlayPause()
+        {
+            if (NotReady() || _busy) return;
+            try
+            {
+                if (_open && _playing) { Ask("pause " + Alias); _playing = false; Speech.Say(S.MediaPaused); return; }
+                if (_open) { Ask("play " + Alias); _playing = true; _watch.Start(); return; }
+                _busy = true;
+                var path = await Fetch();
+                if (IsDisposed) return;
+                int error = 0;
+                if (Load(path)) { Say("play " + Alias, out error); if (error == 0) { _playing = true; _watch.Start(); return; } Record("Could not play " + path + ": " + Reason(error)); Stop(); }
+                // Windows' own player can't do it: the player you have on your computer will.
+                Speech.Say(S.MediaDefaultPlayer);
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Record(ex.ToString());
+                Speech.Say(S.MediaFailedBecause("", ex.Message));
+            }
+            finally { _busy = false; }
         }
 
         void Skip(int seconds)
         {
-            if (NotReady()) return;
-            try
-            {
-                var to = _player.Position + TimeSpan.FromSeconds(seconds);
-                _player.Position = to < TimeSpan.Zero ? TimeSpan.Zero : to;
-            }
-            catch (Exception ex) { Trouble(ex); }
+            if (NotReady() || !_open) return;
+            long at, length;
+            if (!long.TryParse(Ask("status " + Alias + " position"), out at)) return;
+            if (!long.TryParse(Ask("status " + Alias + " length"), out length)) length = long.MaxValue;
+            var to = Math.Max(0, Math.Min(length, at + seconds * 1000L));
+            Ask("seek " + Alias + " to " + to);
+            if (_playing) Ask("play " + Alias);
         }
 
         void Browse()

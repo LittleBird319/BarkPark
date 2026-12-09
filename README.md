@@ -9,6 +9,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 
 ## Version 2.0
 
+- Audio and video now play with Windows' media command interface instead of the WPF player, which would not start on some computers. The file is fetched to a temporary folder first. If Windows can't play it, the default player on the computer opens it.
 - Bark Park always opens on your home buffer, even if you have moved it down the list.
 
 ## Version 1.9

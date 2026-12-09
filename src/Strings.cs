@@ -322,6 +322,9 @@ namespace BarkPark
         {
             return "That " + (string.IsNullOrEmpty(kind) ? "file" : kind + " file") + " couldn't be played here" + (string.IsNullOrWhiteSpace(why) ? "" : " (" + BarkPark.PostText.OneLine(why) + ")") + ". Press the Open in browser button.";
         }
+        public const string MediaGetting = "Getting the file.";
+        public const string MediaPaused = "Paused.";
+        public const string MediaDefaultPlayer = "Windows' own player can't play this one, so it's opening in the player on your computer.";
         public const string MediaFailed = "That file couldn't be played here. Press the Open in browser button.";
         public const string BrowserButton = "&Open in browser";
         public const string VideoVolume = "Volume (0 to 100):";
