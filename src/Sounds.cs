@@ -37,7 +37,7 @@ namespace BarkPark
             new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" }
         };
 
-        static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update" };
+        static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update", "sent", "notification" };
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park", "Sounds"); } }
 

@@ -2,6 +2,10 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 1.2
+
+- New sounds: a swish when your post is sent, and a dog's squeaky toy for other notifications.
+
 ## Version 1.1
 
 - Posts now say which app they came from, when your server shares it. Turn this off in the View menu.

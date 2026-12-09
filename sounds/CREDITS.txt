@@ -3,6 +3,7 @@ marked there as public domain (CC0 1.0).
 https://archive.org/details/Red_Library_Animals_Dogs
 https://archive.org/details/Red_Library_Bells_Horns_Whistles
 https://archive.org/details/Red_Library_Doors
+https://archive.org/details/SSE_Library_SWOOSHES
 
 startup.wav  - Medium Dog Barks (R29-50)
 mention.wav  - Small Dog Barks (R29-52)
@@ -14,3 +15,7 @@ update.wav   - Dog Lapping (R01-21)
 newpost.wav  - Small Bell (R04-36)
 open.wav     - Screen Door (R09-29)
 dismiss.wav  - Screen Door (R09-29)
+sent.wav     - Processed swishes (SWSH, USC / Sunset Editorial collection)
+
+notification.wav is "Squeaky Toy #1" by Breviceps on Freesound, public domain (CC0 1.0).
+https://freesound.org/people/Breviceps/sounds/468443/
