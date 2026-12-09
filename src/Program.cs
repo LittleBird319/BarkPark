@@ -5,8 +5,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Bark Park")]
 [assembly: System.Reflection.AssemblyProduct("Bark Park")]
-[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.0.0")]
 
 namespace BarkPark
 {

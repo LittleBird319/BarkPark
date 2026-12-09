@@ -87,6 +87,13 @@ namespace BarkPark
         public const string Voted = "Voted.";
         public const string ResultsTitle = "Poll results";
         public const string NoPollHere = "This post has no poll.";
+        public const string MenuRequests = "Follow &requests...";
+        public const string RequestsTitle = "People asking to follow you";
+        public const string NoRequests = "Nobody is waiting to follow you.";
+        public const string AcceptRequest = "Accept: let them follow you";
+        public const string DeclineRequest = "Decline";
+        public static string Accepted(string who) { return who + " can now follow you."; }
+        public static string Declined(string who) { return "Declined " + who + "."; }
         public const string MenuHashtag = "Follow or open a &hashtag...";
         public const string MenuMedia = "Play or &view attachments...";
         public const string MenuOpen = "Open in &web browser";
@@ -314,6 +321,7 @@ namespace BarkPark
             "Control+P: new post. Control+R: reply.\r\n" +
             "Control+E: edit your post. Delete: delete your post.\r\n" +
             "Control+Shift+P: switch between public and private, while writing or on your own post.\r\n" +
+            "Follow requests (if your account is locked) are in the Buffers menu.\r\n" +
             "Control+V: vote in a poll, or see its results. To make a poll, use Add a poll when writing (Alt+L).\r\n" +
             "Control+B: boost or undo. Control+L: favorite or undo. Control+K: bookmark or undo.\r\n" +
             "In the post window: Control+Enter posts, F2 says the character count, Escape closes.\r\n" +

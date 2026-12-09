@@ -139,6 +139,7 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuLists, Lists),
                 Item_(S.MenuFollowedTags, FollowedTags),
+                Item_(S.MenuRequests, FollowRequests),
                 Item_(S.MenuSearch, Search, Keys.Control | Keys.F),
                 new ToolStripSeparator(),
                 Item_(S.MenuRefresh, async () => await Fetch(_current), Keys.F5),

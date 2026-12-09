@@ -374,6 +374,31 @@ namespace BarkPark
             catch (Exception ex) { Failed(ex); }
         }
 
+        /// <summary>People waiting for you to let them follow you (only happens if your account is locked).</summary>
+        async void FollowRequests()
+        {
+            if (!Ready()) return;
+            var api = _api;
+            try
+            {
+                while (true)
+                {
+                    var people = await api.Get<List<Account>>("/api/v1/follow_requests");
+                    if (api != _api) return;
+                    if (people.Count == 0) { Speech.Say(S.NoRequests); return; }
+                    int i = Ask.Choose(this, S.RequestsTitle, people.Select(p => PostText.OneLine(p.Name) + " (@" + p.Acct + ")").ToList());
+                    if (i < 0) return;
+                    int what = Ask.Choose(this, PostText.OneLine(people[i].Name), new[] { S.AcceptRequest, S.DeclineRequest });
+                    if (what < 0) continue;
+                    var yes = what == 0;
+                    await api.Post("/api/v1/follow_requests/" + Uri.EscapeDataString(people[i].Id) + (yes ? "/authorize" : "/reject"));
+                    Speech.Say(yes ? S.Accepted(PostText.OneLine(people[i].Name)) : S.Declined(PostText.OneLine(people[i].Name)));
+                    await Task.Delay(1500);
+                }
+            }
+            catch (Exception ex) { if (api == _api) Failed(ex); }
+        }
+
         void Search()
         {
             if (!Ready()) return;
