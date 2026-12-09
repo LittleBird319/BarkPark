@@ -2,6 +2,11 @@
 
 A Mastodon client for Windows, made to work for everyone: screen reader users and sighted users alike.
 
+## Version 1.0
+
+- Every buffer now updates by itself once a minute, including conversations and searches.
+  Turn "Get new posts automatically" off in Options to stop this.
+
 ## Version 0.9
 
 - New sounds: a little bell for new posts, a screen door for opening and dismissing buffers,

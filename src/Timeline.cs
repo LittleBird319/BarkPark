@@ -18,6 +18,8 @@ namespace BarkPark
         public readonly List<Item> All = new List<Item>();
         public bool Loaded, Busy;
         string _older, _newer;
+        // What you cleared away, so an automatic check doesn't bring it straight back.
+        readonly HashSet<string> _cleared = new HashSet<string>();
 
         /// <summary>The row you were on, so it can be found again when you come back.</summary>
         public Item Place;
@@ -44,9 +46,6 @@ namespace BarkPark
                 }
             }
         }
-
-        /// <summary>Checked now and then for new things.</summary>
-        public bool Live { get { return IsStream || Kind == "messages"; } }
 
         /// <summary>Filters never hide your own posts, what you saved, or a conversation you asked to see.</summary>
         public bool Filtered
@@ -112,7 +111,7 @@ namespace BarkPark
         /// <summary>Adds what isn't already here, at the top or the bottom. Returns what was added.</summary>
         public List<Item> Merge(List<Item> items, bool older)
         {
-            var have = new HashSet<string>(All.Select(i => i.Id));
+            var have = new HashSet<string>(All.Select(i => i.Id).Concat(_cleared));
             var fresh = items.Where(i => have.Add(i.Id)).ToList();
             var groups = new HashSet<string>(fresh.Where(i => i.Group != null).Select(i => i.Group));
             if (!older && groups.Count > 0) All.RemoveAll(i => i.Group != null && groups.Contains(i.Group));
@@ -120,8 +119,10 @@ namespace BarkPark
             return fresh;
         }
 
-        public async Task<List<Item>> Load(Mastodon api, string myId)
+        /// <summary>Gets new things. When you ask yourself, things you cleared can come back.</summary>
+        public async Task<List<Item>> Load(Mastodon api, string myId, bool asked = true)
         {
+            if (asked) _cleared.Clear();
             if (Kind == "thread" || Kind == "search")
             {
                 var items = Merge(await Whole(api), false);
@@ -171,6 +172,7 @@ namespace BarkPark
         /// <summary>Empties the buffer. New things still arrive; older ones can be loaded again.</summary>
         public void Clear()
         {
+            _cleared.UnionWith(All.Select(i => i.Id));
             All.Clear();
             Place = null;
             _older = null;

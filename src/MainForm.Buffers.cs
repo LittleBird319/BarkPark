@@ -297,7 +297,7 @@ namespace BarkPark
             {
                 if (!await WhoAmI(api)) return nothing;
                 bool first = !b.Loaded;
-                var fresh = await b.Load(api, _me.Id);
+                var fresh = await b.Load(api, _me.Id, !quiet);
                 if (api != _api || !_buffers.Contains(b)) return nothing;
                 var shown = View(b);
                 var visible = fresh.Where(shown.Contains).ToList();
@@ -358,15 +358,16 @@ namespace BarkPark
                 var found = new HashSet<string>();
                 foreach (var b in _buffers.ToList())
                 {
-                    if (!b.Live) continue;
                     var fresh = await Fetch(b, true);
                     if (fresh.Count == 0) continue;
                     if (b.Kind == "messages") found.Add("message");
                     else if (fresh.Any(i => i.Notification != null && i.Notification.Type == "mention")) found.Add("mention");
                     else if (b.Kind == "notifications") found.Add("notification");
-                    else found.Add("newpost");
+                    else if (b.Kind == "thread" || b.Kind == "search") found.Add("update");
+                    // These mostly change because of something you did, so they update without a sound.
+                    else if (b.IsStream) found.Add("newpost");
                 }
-                var sound = new[] { "message", "mention", "notification", "newpost" }.FirstOrDefault(found.Contains);
+                var sound = new[] { "message", "mention", "notification", "newpost", "update" }.FirstOrDefault(found.Contains);
                 if (sound != null) Sounds.Play(sound);
             }
             finally { _checking = false; }

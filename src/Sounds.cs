@@ -18,7 +18,7 @@ namespace BarkPark
 
         static readonly string[] Words = { "Bark Park opens", "New posts arrive", "Someone mentions you", "A direct message arrives",
             "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work",
-            "You open a new buffer", "You dismiss a buffer", "You get new or older things in a buffer" };
+            "You open a new buffer", "You dismiss a buffer", "A conversation or search updates, or you get more yourself" };
 
         // The first that exists is used: a dog-park choice if you have it, otherwise one Windows comes with.
         static readonly string[][] Suggested =

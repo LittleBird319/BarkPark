@@ -63,6 +63,10 @@ static class Tests
         buffer.Merge(new List<Item> { item(4), item(3) }, true);
         Equal(1, buffer.Merge(new List<Item> { item(5), item(4) }, false).Count, "no doubles");
         buffer.Merge(new List<Item> { item(2) }, true);
+        var cleared = new Timeline("thread:1", "Conversation");
+        cleared.Merge(new List<Item> { item(1) }, false);
+        cleared.Clear();
+        Equal(1, cleared.Merge(new List<Item> { item(1), item(2) }, false).Count, "cleared things stay away, new ones arrive");
         Equal("5,4,3,2", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest on top");
         look.NewestAtBottom = true;
         Equal("2,3,4,5", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest at bottom");
