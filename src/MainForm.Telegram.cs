@@ -31,7 +31,11 @@ namespace BarkPark
             if (account == null || _tg != null || _tgResuming) return;
             _tgResuming = true;
             AddTelegramBuffer();
-            if (_current == null) Switch(_buffers.First(b => b.Key == "telegram"), false);
+            if (_signIn == null && _settings.Buffers != null)
+                foreach (var n in _settings.Buffers.Where(x => x.Key.StartsWith("tg:") && _buffers.All(b => b.Key != x.Key)))
+                    _buffers.Add(new Timeline(n.Key, n.Title));
+            if (_current == null)
+                Switch((_settings.Resume ? _buffers.FirstOrDefault(b => b.Key == _settings.LastBuffer) : null) ?? _buffers.First(b => b.Key == "telegram"), false);
             else FillBufferList();
             TelegramService tg = null;
             try
@@ -77,6 +81,7 @@ namespace BarkPark
             tg.Edited += m => OnUi(tg, () => TgEdited(m));
             tg.Deleted += (chat, ids) => OnUi(tg, () => TgRemove(i => ids.Contains(i.Message.Id) &&
                 (chat == null ? !i.Message.ChatKey.StartsWith("s") : i.Message.ChatKey == chat)));
+            tg.Pins += (chat, ids, pinned) => OnUi(tg, () => TgPinsChanged(chat, ids, pinned));
             tg.Unread += (key, n) => OnUi(tg, () => SetUnread(key, n));
             // Shown on the status line only: speaking it would talk over you.
             tg.Typing += (key, who) => OnUi(tg, () => { if (_current != null && _current.Key == "tg:" + key) _status.Text = S.TgTyping(who); });
@@ -199,7 +204,10 @@ namespace BarkPark
                     foreach (var c in chats) _tgChats[c.Key] = c;
                     var list = _buffers.FirstOrDefault(x => x.Key == "telegram");
                     if (list != null) list.SetChats(chats.Select(c => Item.Of(_tgChats[c.Key])));
-                    if (list == _current) Redraw();
+                    string chatRow;
+                    bool back = list != null && !list.Loaded && ResumePlaces.TryGetValue("telegram", out chatRow) && PlaceOn(list, chatRow);
+                    if (back) ResumePlaces.Remove("telegram");
+                    if (list == _current) { if (back) ShowList(false); else Redraw(); }
                 }
                 if (b.Kind == "telegram") fresh = nothing;
                 else
@@ -207,6 +215,16 @@ namespace BarkPark
                     var messages = await tg.History(b.Argument, 0);
                     if (tg != _tg || !_buffers.Contains(b)) return nothing;
                     fresh = b.AddMessages(messages.Select(Item.Of));
+                    // Back to the message you were on last time.
+                    string row;
+                    if (first && !StartsEmpty(b) && ResumePlaces.TryGetValue(b.Key, out row))
+                    {
+                        ResumePlaces.Remove(b.Key);
+                        int wanted;
+                        if (int.TryParse(row, out wanted)) await OlderUntil(tg, b, wanted);
+                        if (tg != _tg || !_buffers.Contains(b)) return nothing;
+                        if (PlaceOn(b, row)) { if (b == _current) { ShowList(false); } first = false; }
+                    }
                     if (b == _current) { if (first) { b.Place = null; ShowList(false); } else ShowList(true); }
                     // Chosen buffers open empty, as with Mastodon.
                     if (!b.StartChecked && first && StartsEmpty(b)) { MarkSeen(b); b.StartEmpty(); fresh = nothing; ShowList(false); }
@@ -287,10 +305,10 @@ namespace BarkPark
                 if (list == _current) Redraw();
             }
             if (m.Mine || (chat.Muted && !m.MentionsMe)) return;
-            Sounds.Play(m.MentionsMe && chat.IsGroup ? "mention" : "message");
+            Sounds.Play(m.MentionsMe && chat.IsGroup ? "mention" : MessageSound(m) ?? "message");
             // Voice messages are announced, never played.
             if (AutoReads(buffer) || AutoReads(list))
-                Speech.Say((chat.IsGroup ? chat.Title + ". " : "") + m.Sender + ": " + TgText.Body(m));
+                Speech.Say((chat.IsGroup ? TgText.Name(chat.Title) + ". " : "") + TgText.Name(m.Sender) + ": " + TgText.Body(m));
         }
 
         void TgEdited(TgMessage m)
@@ -353,7 +371,7 @@ namespace BarkPark
             TgChat chat;
             if (key == null || !_tgChats.TryGetValue(key, out chat)) { Speech.Say(S.TgPickChat); return; }
             var to = replying && item != null ? item.Message : null;
-            var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : to.Sender) : S.TgWriteTitle(chat.Title);
+            var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : TgText.Name(to.Sender)) : S.TgWriteTitle(TgText.Name(chat.Title));
             using (var d = new TgMessageDialog(title, async words =>
             {
                 var sent = await tg.Send(key, words, to == null ? 0 : to.Id);

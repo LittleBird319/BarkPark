@@ -41,14 +41,21 @@ static partial class Tests
             return TgText.Body(TelegramMap.Message(hello, sam, null, 1));
         };
         Equal("Voice message, 1 second", audio(1, true), "one second");
+        var spoken = TelegramMap.Message(hello, sam, null, 1);
+        Check(spoken.Kind == "voice" && spoken.File != null && spoken.SenderKey == "u7", "voice message can be fetched");
         Equal("Voice message, 1 minute 5 seconds", audio(65, true), "minutes and seconds");
         Equal("Audio Song, 2 minutes", audio(120, false), "music");
 
         hello.media = new MessageMediaPhoto { ttl_seconds = 10 };
         hello.message = "secret words";
         Check(!TgText.Body(TelegramMap.Message(hello, sam, null, 1)).Contains("secret"), "view-once is not shown");
+        Check(TelegramMap.Message(hello, sam, null, 1).File == null, "view-once can't be fetched");
         hello.media = null;
         hello.message = "bye";
+        hello.flags = Message.Flags.pinned;
+        Check(TgText.Line(TelegramMap.Message(hello, sam, null, 1), now, TimeStyle.Ago).Contains("bye, pinned,"), "pinned is said");
+        hello.flags = 0;
+        Check(!TelegramMap.Shown(new Chat { id = 9, flags = Chat.Flags.left }), "a group you left is not listed");
         hello.ttl_period = 60;
         Equal(hello.date.AddSeconds(60), TelegramMap.Message(hello, sam, null, 1).Expires.Value, "disappearing time");
         Check(TelegramMap.Message(new MessageService { id = 1 }, sam, null, 1) == null, "joins and such are skipped");

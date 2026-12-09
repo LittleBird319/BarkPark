@@ -387,6 +387,7 @@ namespace BarkPark
 
         void ToggleBlock()
         {
+            if (IsTelegram(_current)) { TgToggleBlock(); return; }
             ForPerson(async (api, who) =>
             {
                 var r = await RelationTo(api, who);
@@ -455,6 +456,7 @@ namespace BarkPark
         /// <summary>Blocked, muted and filtered people drop out of the timelines, so they are undone from here.</summary>
         async void HiddenPeople()
         {
+            if (IsTelegram(_current)) { TgBlockedList(); return; }
             if (!Ready() || _personBusy) return;
             var api = _api;
             _personBusy = true;
@@ -622,6 +624,7 @@ namespace BarkPark
 
         async void ShowMedia()
         {
+            if (Selected != null && (Selected.Message != null || Selected.Chat != null)) { TgPlay(); return; }
             var post = SelectedPost();
             if (post == null) return;
             if (post.Attachments == null || post.Attachments.Count == 0) { Speech.Say(S.NoMedia); return; }

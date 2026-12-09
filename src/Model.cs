@@ -22,7 +22,16 @@ namespace BarkPark
         [DataMember(Name = "source")] public AccountSource Source;
         [DataMember(Name = "locked")] public bool Locked;
 
-        public string Name { get { return string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName.Trim(); } }
+        [DataMember(Name = "emojis")] public List<CustomEmoji> Emojis;
+
+        public string Name
+        {
+            get
+            {
+                var shown = Emoji.Clean(DisplayName, Emojis);
+                return string.IsNullOrWhiteSpace(shown) ? Username : shown.Trim();
+            }
+        }
     }
 
     [DataContract]
@@ -89,8 +98,15 @@ namespace BarkPark
         /// <summary>The app it was posted from. Often missing: the server decides whether to tell.</summary>
         [DataMember(Name = "application")] public PostingApp Application;
         [DataMember(Name = "poll")] public Poll Poll;
-        // Only used to tell whether a post quotes another one.
+        /// <summary>The post this one quotes, as newer servers tell it.</summary>
         [DataMember(Name = "quote")] public QuoteRef Quote;
+        [DataMember(Name = "emojis")] public List<CustomEmoji> Emojis;
+    }
+
+    [DataContract]
+    public class CustomEmoji
+    {
+        [DataMember(Name = "shortcode")] public string Shortcode;
     }
 
     [DataContract]
@@ -281,6 +297,18 @@ namespace BarkPark
         [DataMember] public bool HideBoosts;
         [DataMember] public bool HideReplies;
         [DataMember] public bool HideNoDescription;
+        [DataMember] public bool Resume;           // open where you left off
+        [DataMember] public bool NoEmojis;
+        [DataMember] public string LastBuffer;
+        [DataMember] public List<SavedPlace> Places;
+    }
+
+    /// <summary>The row you were on in a buffer when Bark Park closed.</summary>
+    [DataContract]
+    public class SavedPlace
+    {
+        [DataMember] public string Buffer;
+        [DataMember] public string Row;
     }
 
     /// <summary>What Bark Park remembers about the signed-in account.</summary>

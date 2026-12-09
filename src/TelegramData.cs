@@ -1,6 +1,7 @@
 // Bark Park - Telegram chats and messages, in plain form, and how they are put into words.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.Serialization;
 
 namespace BarkPark
@@ -20,13 +21,44 @@ namespace BarkPark
         public string ChatKey, ChatTitle;
         public int Id;
         public string Sender = "";
-        public bool Mine, MentionsMe;
+        /// <summary>Who wrote it, as a chat key ("u123").</summary>
+        public string SenderKey;
+        public bool Mine, MentionsMe, Pinned;
         public string Text = "";
         /// <summary>What is attached, in words, such as "Voice message, 12 seconds". Null if nothing.</summary>
         public string Media;
+        /// <summary>"voice", "audio", "video", "picture" or "file"; null for nothing that can be fetched.</summary>
+        public string Kind;
+        public string FileName;
+        public long Size;
+        /// <summary>Telegram's own description of the file, used to fetch it.</summary>
+        public object File;
         public DateTime Date;
         /// <summary>When a disappearing message has to go.</summary>
         public DateTime? Expires;
+    }
+
+    /// <summary>A person: a contact, a group member or someone you blocked.</summary>
+    public class TgPerson
+    {
+        public string Key, Name, Username;
+        public bool Me, Owner, Admin;
+
+        public override string ToString()
+        {
+            var line = TgText.Name(Name);
+            if (!string.IsNullOrEmpty(Username)) line += ", @" + Username;
+            if (Me) line += ", " + S.TgThatsYou;
+            if (Owner) line += ", " + S.TgOwner;
+            else if (Admin) line += ", " + S.TgAdmin;
+            return line;
+        }
+    }
+
+    public class TgGroupInfo
+    {
+        public List<TgPerson> Members = new List<TgPerson>();
+        public int Total;
     }
 
     /// <summary>What Bark Park remembers for Telegram. Saved locked to this Windows account.</summary>
@@ -43,9 +75,18 @@ namespace BarkPark
     {
         public static string Body(TgMessage m)
         {
-            var text = PostText.OneLine(m.Text);
+            var said = PostText.OneLine(m.Text);
+            var text = Emoji.Clean(said);
+            if (text.Length == 0 && said.Length > 0) text = S.OnlyEmojis;
             if (m.Media == null) return text;
-            return text.Length == 0 ? m.Media : m.Media + ": " + text;
+            var media = Emoji.Clean(m.Media);
+            return text.Length == 0 ? media : media + ": " + text;
+        }
+
+        public static string Name(string name)
+        {
+            var shown = Emoji.Clean(name);
+            return string.IsNullOrWhiteSpace(shown) ? S.TgNoName : shown;
         }
 
         static string When(TgMessage m, DateTime nowUtc, TimeStyle style)
@@ -55,25 +96,28 @@ namespace BarkPark
 
         public static string Line(TgMessage m, DateTime nowUtc, TimeStyle style)
         {
-            return (m.Mine ? S.TgYou : m.Sender) + ": " + Body(m) + ", " + When(m, nowUtc, style);
+            return (m.Mine ? S.TgYou : Name(m.Sender)) + ": " + Body(m) + (m.Pinned ? ", " + S.TgPinned : "") + ", " + When(m, nowUtc, style);
         }
 
         public static string Full(TgMessage m, DateTime nowUtc, TimeStyle style)
         {
-            var words = m.Media == null ? m.Text : m.Media + (string.IsNullOrEmpty(m.Text) ? "" : "\n" + m.Text);
-            return ((m.Mine ? S.TgYou : m.Sender) + "\n" + words + "\n" + When(m, nowUtc, style)).Replace("\r\n", "\n").Replace("\n", "\r\n");
+            var text = Emoji.Clean(m.Text);
+            if (text.Length == 0 && !string.IsNullOrEmpty(m.Text)) text = S.OnlyEmojis;
+            var words = m.Media == null ? text : Emoji.Clean(m.Media) + (text.Length == 0 ? "" : "\n" + text);
+            var head = (m.Mine ? S.TgYou : Name(m.Sender)) + (m.Pinned ? ", " + S.TgPinned : "");
+            return (head + "\n" + words + "\n" + When(m, nowUtc, style)).Replace("\r\n", "\n").Replace("\n", "\r\n");
         }
 
         public static string Line(TgChat c, DateTime nowUtc, TimeStyle style)
         {
-            var line = c.Title;
+            var line = Name(c.Title);
             if (c.IsGroup) line += ", " + S.TgGroup;
             if (c.Unread > 0) line += ", " + S.Count(c.Unread, "unread message", "unread messages");
             if (c.Muted) line += ", " + S.TgMuted;
             if (c.Last != null)
             {
                 // In a one-to-one chat the name is already said.
-                var who = c.Last.Mine ? S.TgYou + ": " : c.IsGroup ? c.Last.Sender + ": " : "";
+                var who = c.Last.Mine ? S.TgYou + ": " : c.IsGroup ? Name(c.Last.Sender) + ": " : "";
                 line += ". " + who + Body(c.Last) + ", " + When(c.Last, nowUtc, style);
             }
             return line;

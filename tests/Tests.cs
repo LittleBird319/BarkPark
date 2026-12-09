@@ -217,6 +217,48 @@ static partial class Tests
         Equal("status=Me%20too&visibility=public&quoted_status_id=42", forms.Last(), "quote post");
         var quoted = new Status { Content = "<p>Hi</p>", Account = new Account { Id = "1", Username = "sam", Acct = "sam" }, Quote = new QuoteRef { State = "accepted", QuotedStatus = new Status { Content = "<p>Woof</p>", Account = new Account { Id = "2", Username = "pat", Acct = "pat" } } } };
         Check(PostText.Full(quoted, now, TimeStyle.Ago, false).Contains("Quoting pat: Woof"), "quote is read");
+        quoted.Content = "<p class=\"quote-inline\">RE: <a href=\"https://x.org/@pat/9\"><span class=\"invisible\">https://</span><span>x.org/@pat/9</span></a></p><p>Hi</p>";
+        Equal("sam: Hi Quoting pat: Woof.", PostText.Line(quoted, now, TimeStyle.Ago, false), "server quote shows the words, not the address");
+        quoted.Quote.QuotedStatus.Url = "https://x.org/@pat/9";
+        quoted.Content = "<p>Hi RE: <a href=\"https://x.org/@pat/9\">x.org/@pat/9</a></p>";
+        Equal("sam: Hi Quoting pat: Woof.", PostText.Line(quoted, now, TimeStyle.Ago, false), "unmarked address of the quoted post");
+        quoted.Quote = new QuoteRef { State = "revoked" };
+        quoted.Content = "<p class=\"quote-inline\">RE: <a href=\"https://x.org/@pat/9\">x.org/@pat/9</a></p><p>Hi</p>";
+        Equal("sam: Hi Quoting a post that can't be shown.", PostText.Line(quoted, now, TimeStyle.Ago, false), "quote that was taken back");
+        Check(PostText.LinkedAddress(quoted) == null, "a taken-back quote is not fetched another way");
+        quoted.Quote = null;
+        Equal("sam: Hi Quoting a post that couldn't be loaded.", PostText.Line(quoted, now, TimeStyle.Ago, false), "quote not fetched");
+        Check(PostText.LinkedAddress(new Status { Content = "<p><a href=\"https://bsky.app/profile/pat.bsky.social/post/3kabc\">x</a></p>" }) != null, "Bluesky post address");
+
+        var party = "\uD83C\uDF89";
+        var happy = new Status { Content = "<p>Yay " + party + " :blobdog: it's 10:30 \u2764\uFE0F!</p>", Emojis = new System.Collections.Generic.List<CustomEmoji> { new CustomEmoji { Shortcode = "blobdog" } },
+            Account = new Account { Username = "pat", DisplayName = "Pat " + party } };
+        Check(PostText.Line(happy, now, TimeStyle.Ago, false).Contains(party), "emojis stay unless asked");
+        Emoji.Hide = true;
+        Equal("Pat: Yay it's 10:30!", PostText.Line(happy, now, TimeStyle.Ago, false), "emojis removed from words and name");
+        happy.Content = "<p>" + party + "</p>";
+        happy.Account.DisplayName = party;
+        Equal("pat: (only emojis)", PostText.Line(happy, now, TimeStyle.Ago, false), "only emojis, name of only emojis");
+        Emoji.Hide = false;
+
+        Equal(".mp3", MediaFiles.Extension(".exe", "audio"), "a program ending is never used");
+        Equal(".mp4", MediaFiles.Extension(".scr", "video"), "video ending");
+        Equal(".ogg", MediaFiles.Extension(".OGG", "audio"), "real ending kept");
+        Check(!MediaFiles.SafeName("..\\..\\bad:name\u202Egpj.exe").Contains("\\") && !MediaFiles.SafeName("a\u202Eb").Contains("\u202E"), "safe file name");
+
+        // A voice message is Opus in an Ogg file: make one and turn it into a .wav.
+        var voice = Path.GetTempFileName() + ".ogg";
+        using (var to = File.Create(voice))
+        {
+            var ogg = new Concentus.Oggfile.OpusOggWriteStream(Concentus.OpusCodecFactory.CreateEncoder(48000, 1, Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP), to);
+            var tone = new short[48000];
+            for (int i = 0; i < tone.Length; i++) tone[i] = (short)(8000 * Math.Sin(i * 0.06));
+            ogg.WriteSamples(tone, 0, tone.Length);
+            ogg.Finish();
+        }
+        var wav = MediaFiles.Playback(voice);
+        Check(wav.EndsWith(".wav") && new FileInfo(wav).Length > 90000, "voice message becomes a wav of about a second");
+        File.Delete(voice); File.Delete(wav);
         await api.Delete("7");
         Equal("DELETE /api/v1/statuses/7", forms.Last(), "delete");
         var file = Path.GetTempFileName() + ".png";

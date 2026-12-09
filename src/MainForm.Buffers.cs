@@ -55,11 +55,13 @@ namespace BarkPark
             if (!names.Any(n => n.Key == "home")) names.Insert(0, new BufferName { Key = "home" });
             foreach (var n in names) _buffers.Add(new Timeline(n.Key, TitleFor(n.Key, n.Title)));
             AddTelegramBuffer();
-            // Always open on home, wherever you have moved it to.
-            Switch(_buffers.First(b => b.Key == "home"), false);
+            // Opens on home, wherever you have moved it to, unless you asked to carry on where you were.
+            var start = _settings.Resume ? _buffers.FirstOrDefault(b => b.Key == _settings.LastBuffer) : null;
+            Switch(start ?? _buffers.First(b => b.Key == "home"), false);
             Speech.Say(S.Fetching);
             if (!await WhoAmI(api)) return;
-            await Fetch(_current);
+            // A Telegram chat you left off in fills when Telegram connects, so there is nothing to report yet.
+            await Fetch(_current, IsTelegram(_current));
             // The others fill quietly, so switching to them is quick.
             foreach (var b in _buffers.ToList())
                 if (api == _api && !b.Loaded && (!IsTelegram(b) || _tg != null)) await Fetch(b, true);
@@ -228,13 +230,15 @@ namespace BarkPark
             var text = item == null ? "" : item.Full(DateTime.UtcNow);
             if (_full.Text != text) _full.Text = text;
             ShowPicture(item);
-            // A little sound when you land on a post that has a picture, audio or a video (once per post, not on every refresh).
+            // A little sound when you land on a post or message with a picture, audio, a video or a voice message
+            // (once, not on every refresh).
             var post = item == null ? null : item.Post;
-            var id = post == null ? null : post.Id;
+            var message = item == null ? null : item.Message;
+            var id = post != null ? post.Id : message != null ? message.ChatKey + "/" + message.Id : null;
             if (id != _soundedPost)
             {
                 _soundedPost = id;
-                var kind = PostText.MediaKind(post);
+                var kind = message != null ? MessageSound(message) : PostText.MediaKind(post);
                 if (kind != null) Sounds.Play(kind);
             }
         }
@@ -297,7 +301,7 @@ namespace BarkPark
         void RememberBuffers()
         {
             _settings.Buffers = _buffers.Where(b => b.Kind != "thread" && b.Kind != "search")
-                .Select(b => new BufferName { Key = b.Key, Title = b.Title }).ToList();
+                .Select(b => new BufferName { Key = b.Key, Title = b.RawTitle }).ToList();
             SaveSettings();
         }
 
@@ -380,11 +384,15 @@ namespace BarkPark
                     b.StartChecked = true;
                     if (first && StartsEmpty(b)) { b.StartEmpty(); fresh = new List<Item>(); }
                 }
+                // Before the list is first shown, go back to where you were.
+                bool found = first && await FindPlace(b, api);
+                if (api != _api || !_buffers.Contains(b)) return nothing;
                 var shown = View(b);
                 var visible = fresh.Where(shown.Contains).ToList();
                 if (b == _current)
                 {
-                    if (quiet) ShowList(true);
+                    if (found) ShowList(false);
+                    else if (quiet) ShowList(true);
                     else
                     {
                         _current.Place = _list.SelectedItem as Item;
@@ -405,6 +413,99 @@ namespace BarkPark
                 return nothing;
             }
             finally { b.Busy = false; }
+        }
+
+        // ---- where you left off ----
+
+        // Places still to be gone back to, from last time.
+        Dictionary<string, string> _resume;
+
+        Dictionary<string, string> ResumePlaces
+        {
+            get
+            {
+                if (_resume == null)
+                {
+                    _resume = new Dictionary<string, string>();
+                    if (_settings.Resume && _settings.Places != null)
+                        foreach (var p in _settings.Places)
+                            if (p.Buffer != null && p.Row != null) _resume[p.Buffer] = p.Row;
+                }
+                return _resume;
+            }
+        }
+
+        /// <summary>The row to be on: the one remembered, or if that one is hidden now, the next one shown.</summary>
+        bool PlaceOn(Timeline b, string row)
+        {
+            int at = b.All.FindIndex(i => i.Id == row);
+            if (at < 0) return false;
+            var shown = new HashSet<Item>(View(b));
+            var item = b.All.Skip(at).FirstOrDefault(shown.Contains) ?? b.All.Take(at).LastOrDefault(shown.Contains);
+            if (item == null) return false;
+            b.Place = item;
+            return true;
+        }
+
+        /// <summary>Gets older posts, a few pages at most, until the one you were on turns up.</summary>
+        async Task<bool> FindPlace(Timeline b, Mastodon api)
+        {
+            string row;
+            if (!ResumePlaces.TryGetValue(b.Key, out row) || StartsEmpty(b)) return false;
+            ResumePlaces.Remove(b.Key);
+            try
+            {
+                for (int page = 0; page < 10 && b.IsStream && b.All.All(i => i.Id != row); page++)
+                    if ((await b.LoadOlder(api)).Count == 0) break;
+            }
+            catch (Exception) { }   // what has been fetched is still shown
+            if (PlaceOn(b, row)) return true;
+            if (b == _current) Speech.Say(S.PlaceNotFound);
+            return false;
+        }
+
+        void RememberPlaces()
+        {
+            if (!_settings.Resume || _current == null) return;
+            _current.Place = _list.SelectedItem as Item;
+            var places = (_settings.Places ?? new List<SavedPlace>()).Where(p => _buffers.Any(b => b.Key == p.Buffer)).ToList();
+            foreach (var b in _buffers.Where(x => x.Kind != "thread" && x.Kind != "search" && x.Place != null))
+            {
+                places.RemoveAll(p => p.Buffer == b.Key);
+                places.Add(new SavedPlace { Buffer = b.Key, Row = b.Place.Id });
+            }
+            _settings.Places = places;
+            if (_current.Kind != "thread" && _current.Kind != "search") _settings.LastBuffer = _current.Key;
+            SaveSettings();
+        }
+
+        // ---- settings ----
+
+        void EditSettings()
+        {
+            var size = _settings.TextSize;
+            using (var d = new SettingsDialog(_settings))
+                if (d.ShowDialog(this) != DialogResult.OK)
+                {
+                    // Filters and sounds are their own windows: what you changed there stays.
+                    SaveSettings();
+                    Redraw();
+                    return;
+                }
+            S.Fun = _settings.Fun;
+            Emoji.Hide = _settings.NoEmojis;
+            Look.High = _settings.HighContrast;
+            if (_settings.TextSize != size) ApplyTextSize();
+            Look.Theme(this);
+            if (!_settings.Resume) { _settings.Places = null; _settings.LastBuffer = null; }
+            SaveSettings();
+            int at = _list.SelectedIndex;
+            var was = _list.SelectedItem as Item;
+            Retitle();
+            if (was != null && !_list.Items.Contains(was) && _list.Items.Count > 0)
+                _list.SelectedIndex = Math.Max(0, Math.Min(at, _list.Items.Count - 1));
+            MenuChanged();
+            Speech.Say(S.SettingsSaved);
         }
 
         async void FetchOlder()
@@ -528,7 +629,7 @@ namespace BarkPark
 
         void Retitle()
         {
-            foreach (var b in _buffers) b.Title = TitleFor(b.Key, b.Title);
+            foreach (var b in _buffers) b.Title = TitleFor(b.Key, b.RawTitle);
             FillBufferList();
             Redraw();
         }

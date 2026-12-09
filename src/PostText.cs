@@ -163,7 +163,7 @@ namespace BarkPark
         }
 
         static readonly Regex PostAddress = new Regex(
-            @"^https?://[^/?#]+/(@[^/?#]+/\d+|users/[^/?#]+/statuses/\d+|notice/[A-Za-z0-9]+|objects/[0-9a-fA-F-]+|notes/[a-z0-9]+|[^/?#]+/status/\d+)/?$",
+            @"^https?://[^/?#]+/(@[^/?#]+/\d+|@[^/?#]+/(statuses|posts|post)/[A-Za-z0-9_-]+|profile/[^/?#]+/post/[A-Za-z0-9]+|users/[^/?#]+/statuses/\d+|notice/[A-Za-z0-9]+|objects/[0-9a-fA-F-]+|notes/[a-z0-9]+|[^/?#]+/status/\d+)/?$",
             RegexOptions.IgnoreCase);
         static readonly Regex Anchor = new Regex(@"<a\s[^>]*>.*?</a>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         static readonly Regex Href = new Regex(@"href\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
@@ -172,7 +172,8 @@ namespace BarkPark
         public static string LinkedAddress(Status post)
         {
             if (post == null || string.IsNullOrEmpty(post.Content)) return null;
-            if (post.Quote != null && post.Quote.QuotedStatus != null) return null;
+            // A server that knows about quotes has already said what may be shown.
+            if (post.Quote != null) return null;
             foreach (Match a in Anchor.Matches(post.Content))
             {
                 if (Regex.IsMatch(a.Value, @"class\s*=\s*[""'][^""']*(mention|hashtag)", RegexOptions.IgnoreCase)) continue;
@@ -184,18 +185,35 @@ namespace BarkPark
             return null;
         }
 
-        /// <summary>The words of a post. Once the post it links to is known, the web address and a lone "RE:" are left out.</summary>
+        // The "RE: web address" that is added for programs that can't show quotes.
+        static readonly Regex QuoteStandIn = new Regex(
+            @"<(p|span)\s[^>]*class\s*=\s*[""'][^""']*quote-inline[^""']*[""'][^>]*>.*?</a>\s*(</bdi>\s*)?</\1>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        /// <summary>
+        /// The words of a post. When the quoted post is shown (or can't be), the stand-in "RE: web address"
+        /// is left out.
+        /// </summary>
         static string Words(Status post)
         {
-            var html = post.Content;
-            if (post.Linked != null)
-            {
-                var address = LinkedAddress(post);
-                if (address != null)
-                    html = Anchor.Replace(html, m => { var h = Href.Match(m.Value); return h.Success && WebUtility.HtmlDecode(h.Groups[1].Value) == address ? "" : m.Value; });
-            }
+            var html = post.Content ?? "";
+            bool native = post.Quote != null;
+            bool marked = QuoteStandIn.IsMatch(html);
+            if (marked) html = QuoteStandIn.Replace(html, "");
+            // Without the mark, only an address that is known to be the quote is taken out.
+            string address = post.Linked != null ? LinkedAddress(post) : null;
+            if (native && !marked && post.Quote.QuotedStatus != null) address = post.Quote.QuotedStatus.Url;
+            bool removed = marked;
+            if (address != null)
+                html = Anchor.Replace(html, m =>
+                {
+                    var h = Href.Match(m.Value);
+                    if (!h.Success || WebUtility.HtmlDecode(h.Groups[1].Value) != address) return m.Value;
+                    removed = true;
+                    return "";
+                });
             var text = FromHtml(html);
-            if (post.Linked != null) text = Regex.Replace(text, @"(^|\s)RE:?[ \t]*(?=\n|$)", "$1").Trim();
+            if (removed) text = Regex.Replace(text, @"(^|\s)(RE|RT|QT|RN):?[ \t]*(?=\n|$)", "$1", RegexOptions.IgnoreCase).Trim();
             return text;
         }
 
@@ -204,10 +222,32 @@ namespace BarkPark
             return post.Quote != null && post.Quote.QuotedStatus != null ? post.Quote.QuotedStatus : post.Linked;
         }
 
-        static string QuotedWho(Status post)
+        /// <summary>"Quoting Sam: what Sam said", why it can't be shown, or "" when nothing is quoted.</summary>
+        static string Quoted(Status post, DateTime nowUtc)
         {
-            var q = QuoteOf(post);
-            return q == null || q.Account == null ? "" : OneLine(q.Account.Name);
+            var quote = QuoteOf(post);
+            if (quote != null && quote.Account != null)
+            {
+                var said = !string.IsNullOrWhiteSpace(quote.SpoilerText)
+                    ? S.ContentWarning(OneLine(quote.SpoilerText).TrimEnd('.')) + "."
+                    : OneLine(Words(quote));
+                if (string.IsNullOrWhiteSpace(quote.SpoilerText))
+                {
+                    var media = Attachments(quote);
+                    if (media.Length > 0) said += (said.Length > 0 ? " " : "") + media;
+                    var poll = PollLine(quote.Poll, nowUtc);
+                    if (poll.Length > 0) said += (said.Length > 0 ? " " : "") + poll;
+                }
+                said = Emoji.Clean(said, quote.Emojis);
+                return S.Quoting(OneLine(quote.Account.Name)) + (said.Length > 0 ? ": " + said : "");
+            }
+            if (post.Quote != null) return post.Quote.State == "pending" ? S.QuotePending : S.QuoteGone;
+            return QuoteStandIn.IsMatch(post.Content ?? "") ? S.QuoteNotLoaded : "";
+        }
+
+        static string Ended(string words)
+        {
+            return words.EndsWith(".") || words.EndsWith("!") || words.EndsWith("?") ? words : words + ".";
         }
 
         static string Who(Status s)
@@ -232,14 +272,16 @@ namespace BarkPark
                 b.Append(S.ContentWarning(OneLine(post.SpoilerText).TrimEnd('.'))).Append(". ").Append(S.EnterToRead);
             else
             {
-                var text = OneLine(Words(post));
+                var said = OneLine(Words(post));
+                var text = Emoji.Clean(said, post.Emojis);
+                if (text.Length == 0 && said.Length > 0) text = S.OnlyEmojis;
                 var media = Attachments(post);
                 b.Append(text);
                 if (media.Length > 0) b.Append(text.Length > 0 ? " " : "").Append(media);
                 var poll = PollLine(post.Poll, nowUtc);
                 if (poll.Length > 0) b.Append(" ").Append(poll);
-                var quoted = QuotedWho(post);
-                if (quoted.Length > 0) b.Append(" ").Append(S.Quoting(quoted)).Append(".");
+                var quoted = Quoted(post, nowUtc);
+                if (quoted.Length > 0) b.Append(b.ToString().EndsWith(" ") ? "" : " ").Append(Ended(quoted));
             }
             var age = When(post.CreatedAt, nowUtc, style);
             if (age.Length > 0)
@@ -251,7 +293,7 @@ namespace BarkPark
             }
             var app = From(post, showApp);
             if (app.Length > 0) b.Append(", from ").Append(app);
-            return b.ToString();
+            return Emoji.Clean(b.ToString(), post.Emojis);
         }
 
         /// <summary>The whole post, one thing per line.</summary>
@@ -262,22 +304,20 @@ namespace BarkPark
             if (post.Account != null) b.Append(" (@").Append(post.Account.Acct).Append(")");
             b.Append("\n");
             if (!string.IsNullOrWhiteSpace(post.SpoilerText)) b.Append(S.ContentWarning(OneLine(post.SpoilerText))).Append("\n");
-            var text = Words(post);
+            var said = Words(post);
+            var text = Emoji.Clean(said, post.Emojis);
+            if (text.Length == 0 && said.Length > 0) text = S.OnlyEmojis;
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
-            var quote = QuoteOf(post);
-            if (quote != null && QuotedWho(post).Length > 0)
-            {
-                var said = OneLine(FromHtml(quote.Content));
-                b.Append(S.Quoting(QuotedWho(post))).Append(": ").Append(said).Append("\n");
-            }
+            var quoted = Quoted(post, nowUtc);
+            if (quoted.Length > 0) b.Append(quoted).Append("\n");
             var poll = PollLines(post.Poll, nowUtc);
             if (poll.Length > 0) b.Append(poll).Append("\n");
             b.Append(When(post.CreatedAt, nowUtc, style));
             var app = From(post, showApp);
             if (app.Length > 0) b.Append("\nPosted from ").Append(app);
-            return b.ToString().TrimEnd().Replace("\n", "\r\n");
+            return Emoji.Clean(b.ToString().TrimEnd(), post.Emojis).Replace("\n", "\r\n");
         }
     }
 }

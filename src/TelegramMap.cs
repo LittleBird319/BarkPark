@@ -35,8 +35,11 @@ namespace BarkPark
         public static bool Shown(IPeerInfo who)
         {
             if (who == null) return false;
+            // A group you left, or one that moved to a new large group.
+            var group = who as Chat;
+            if (group != null && (group.flags.HasFlag(Chat.Flags.left) || group.flags.HasFlag(Chat.Flags.deactivated))) return false;
             var channel = who as Channel;
-            return channel == null || !channel.IsChannel;
+            return channel == null || (!channel.IsChannel && !channel.flags.HasFlag(Channel.Flags.left));
         }
 
         /// <param name="chat">The person or group the message is in.</param>
@@ -56,6 +59,8 @@ namespace BarkPark
                 Mine = mine,
                 MentionsMe = m.flags.HasFlag(TL.Message.Flags.mentioned),
                 Sender = NameOf(sender ?? chat),
+                SenderKey = mine ? "u" + myId : m.from_id != null ? KeyOf(m.from_id) : key,
+                Pinned = m.flags.HasFlag(TL.Message.Flags.pinned),
                 Text = m.message ?? "",
                 Date = m.date,
             };
@@ -67,11 +72,20 @@ namespace BarkPark
             {
                 secret = photo.ttl_seconds != 0;
                 result.Media = S.TgPhoto;
+                if (photo.photo is Photo) { result.Kind = "picture"; result.File = photo.photo; }
             }
             else if (file != null)
             {
                 secret = file.ttl_seconds != 0;
-                result.Media = FileWords(file.document as Document);
+                var document = file.document as Document;
+                result.Media = FileWords(document);
+                if (document != null)
+                {
+                    result.Kind = KindOf(document);
+                    result.File = document;
+                    result.FileName = document.Filename;
+                    result.Size = document.size;
+                }
             }
             else if (m.media is MessageMediaContact) result.Media = S.TgContact;
             else if (m.media is MessageMediaGeo || m.media is MessageMediaGeoLive || m.media is MessageMediaVenue) result.Media = S.TgPlace;
@@ -82,9 +96,25 @@ namespace BarkPark
                 // View-once things are left for the official app, which can make them disappear properly.
                 result.Media = S.TgViewOnce;
                 result.Text = "";
+                result.Kind = null;
+                result.File = null;
             }
             if (seconds > 0) result.Expires = m.date.AddSeconds(seconds);
             return result;
+        }
+
+        static string KindOf(Document d)
+        {
+            var attributes = d.attributes ?? new DocumentAttribute[0];
+            var audio = attributes.OfType<DocumentAttributeAudio>().FirstOrDefault();
+            if (audio != null) return audio.flags.HasFlag(DocumentAttributeAudio.Flags.voice) ? "voice" : "audio";
+            var mime = d.mime_type ?? "";
+            // Moving stickers are a Telegram format with nothing in it to hear or show here.
+            if (mime == "application/x-tgsticker") return null;
+            if (attributes.OfType<DocumentAttributeSticker>().Any()) return mime.StartsWith("video/") ? "video" : "picture";
+            if (attributes.OfType<DocumentAttributeVideo>().Any() || mime.StartsWith("video/")) return "video";
+            if (mime.StartsWith("image/")) return "picture";
+            return mime.StartsWith("audio/") ? "audio" : "file";
         }
 
         static string FileWords(Document d)

@@ -35,10 +35,16 @@ namespace BarkPark
         const string Alias = "barkparkmedia";
         bool _playing, _open, _busy;
         Uri _address;
+        // For files that aren't at a web address (Telegram): fetches one to the folder given.
+        readonly Func<Media, string, Task<string>> _get;
+        readonly Action _played;
 
-        public MediaDialog(List<Media> media) : base(S.MediaTitle, 520, 600)
+        public MediaDialog(List<Media> media, Func<Media, string, Task<string>> get = null, bool playNow = false, Action played = null)
+            : base(S.MediaTitle, 520, 600)
         {
             _media = media;
+            _get = get;
+            _played = played;
             for (int i = 0; i < media.Count; i++)
                 _list.Items.Add((i + 1) + ". " + media[i].Type + ": " + Described(media[i]));
             Add(_list, S.MediaList);
@@ -53,12 +59,13 @@ namespace BarkPark
             Add(_volume, S.VideoVolume);
             var browser = Button(S.BrowserButton, (s, e) => Browse());
             var close = Button(S.CloseButton, null, DialogResult.Cancel);
-            Buttons(browser, close);
+            if (get == null) Buttons(browser, close); else Buttons(close);
             CancelButton = close;
             _volume.ValueChanged += (s, e) => Volume();
             _watch.Tick += (s, e) => Watch();
             _list.SelectedIndexChanged += (s, e) => ShowSelected();
             _list.SelectedIndex = 0;
+            if (playNow && !IsPicture) Shown += (s, e) => { _play.Focus(); PlayPause(); };
             FormClosed += (s, e) => { _watch.Stop(); Stop(); try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); } catch (Exception) { } };
         }
 
@@ -120,6 +127,7 @@ namespace BarkPark
             bool picture = m.Type == "image";
             _picture.Visible = picture;
             _play.Enabled = _back.Enabled = _ahead.Enabled = !picture;
+            if (_get != null) { if (picture) ShowFetched(m); return; }
             var address = _address = Web(m.Url) ?? Web(m.RemoteUrl);
             if (address == null) return;
             if (picture) _picture.LoadAsync((Web(m.PreviewUrl) ?? address).AbsoluteUri);
@@ -128,7 +136,7 @@ namespace BarkPark
         /// <summary>Nothing to play yet: the server may still be processing a file that was just uploaded.</summary>
         bool NotReady()
         {
-            if (_address != null) return false;
+            if (_get != null || _address != null) return false;
             Speech.Say(S.MediaNotReady);
             return true;
         }
@@ -144,14 +152,32 @@ namespace BarkPark
             catch (Exception) { }
         }
 
+        async void ShowFetched(Media m)
+        {
+            try
+            {
+                var path = await Fetch();
+                if (!IsDisposed && Current == m) _picture.Image = Image.FromStream(new MemoryStream(File.ReadAllBytes(path)));
+            }
+            catch (Exception ex) { Record(ex.ToString()); if (!IsDisposed) Speech.Say(S.MediaFailedBecause("", ex.Message)); }
+        }
+
         async Task<string> Fetch()
         {
             string have;
-            var key = _address.AbsoluteUri;
+            var m = Current;
+            var key = _get != null ? m.Id : _address.AbsoluteUri;
             if (_files.TryGetValue(key, out have) && File.Exists(have)) return have;
             Directory.CreateDirectory(_folder);
-            var ext = Path.GetExtension(_address.AbsolutePath);
-            if (string.IsNullOrEmpty(ext) || ext.Length > 6) ext = ".mp3";
+            if (_get != null)
+            {
+                Speech.Say(S.MediaGetting);
+                var file = await _get(m, _folder);
+                var got = await Task.Run(() => MediaFiles.Playback(file));
+                _files[key] = got;
+                return got;
+            }
+            var ext = MediaFiles.Extension(Path.GetExtension(_address.AbsolutePath), m.Type);
             var path = Path.Combine(_folder, "file" + _files.Count + ext);
             Speech.Say(S.MediaGetting);
             using (var web = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
@@ -161,6 +187,8 @@ namespace BarkPark
                 using (var to = File.Create(path))
                     await (await response.Content.ReadAsStreamAsync()).CopyToAsync(to);
             }
+            var saved = path;
+            path = await Task.Run(() => MediaFiles.Playback(saved));
             _files[key] = path;
             return path;
         }
@@ -170,7 +198,9 @@ namespace BarkPark
             Stop();
             int error;
             var video = Current != null && (Current.Type == "video" || Current.Type == "gifv");
-            Say("open \"" + path + "\" alias " + Alias + (video ? " style child parent " + _screen.Handle.ToInt64() : ""), out error);
+            // As "mpegvideo" a .wav obeys the volume box too.
+            var as_ = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? " type mpegvideo" : "";
+            Say("open \"" + path + "\"" + as_ + " alias " + Alias + (video ? " style child parent " + _screen.Handle.ToInt64() : ""), out error);
             if (error != 0) { Record("Could not open " + path + ": " + Reason(error)); return false; }
             _open = true;
             Ask("set " + Alias + " time format milliseconds");
@@ -190,9 +220,10 @@ namespace BarkPark
                 var path = await Fetch();
                 if (IsDisposed) return;
                 int error = 0;
-                if (Load(path)) { Say("play " + Alias, out error); if (error == 0) { _playing = true; _watch.Start(); return; } Record("Could not play " + path + ": " + Reason(error)); Stop(); }
+                if (Load(path)) { Say("play " + Alias, out error); if (error == 0) { _playing = true; _watch.Start(); if (_played != null) _played(); return; } Record("Could not play " + path + ": " + Reason(error)); Stop(); }
                 // Windows' own player can't do it: the player you have on your computer will.
                 Speech.Say(S.MediaDefaultPlayer);
+                if (_played != null) _played();
                 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
             }
             catch (Exception ex)

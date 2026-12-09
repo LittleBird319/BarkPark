@@ -13,7 +13,10 @@ namespace BarkPark
         const int MostPages = 5;
 
         public readonly string Key, Kind, Argument;
-        public string Title;
+        string _title;
+        /// <summary>The title as shown and spoken; RawTitle keeps any emojis, for saving.</summary>
+        public string Title { get { return Emoji.Clean(_title); } set { _title = value; } }
+        public string RawTitle { get { return _title; } }
         /// <summary>Everything fetched, newest first, before filters.</summary>
         public readonly List<Item> All = new List<Item>();
         public bool Loaded, Busy;

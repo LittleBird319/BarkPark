@@ -139,6 +139,10 @@ namespace BarkPark
         public const string NoQuoteDirect = "A direct message can't be quoted.";
         public static string QuoteTitle(string who) { return "Quote " + who; }
         public static string Quoting(string who) { return "Quoting " + who; }
+        public const string QuotePending = "Quoting a post that is waiting for its writer to approve it";
+        public const string QuoteGone = "Quoting a post that can't be shown";
+        public const string QuoteNotLoaded = "Quoting a post that couldn't be loaded";
+        public const string OnlyEmojis = "(only emojis)";
         // starting empty
         public const string MenuClearStart = "Start this buffer em&pty each time";
         public const string ClearStartName = "Start empty for ";
@@ -400,6 +404,7 @@ namespace BarkPark
             "Enter: read the full post\r\n" +
             "Escape: go back to the list\r\n" +
             "Control+M: play or view attachments\r\n" +
+            "Control+Shift+S: settings\r\n" +
             "Control+Enter: open in your web browser\r\n" +
             "\r\n" +
             "Posting\r\n" +
@@ -461,6 +466,13 @@ namespace BarkPark
             "Control+R: reply to the selected message\r\n" +
             "Control+O: load older messages\r\n" +
             "Control+Enter: send, while writing\r\n" +
+            "Control+M: play or view the media in a message, or save its file\r\n" +
+            "Control+Shift+I: pin or unpin the selected message\r\n" +
+            "Control+Shift+L: pinned messages\r\n" +
+            "Control+Shift+N: new group\r\n" +
+            "Control+Shift+G: group members and settings\r\n" +
+            "Control+Shift+B: block this person and delete the chat, or unblock\r\n" +
+            "Control+Shift+U: people you've blocked\r\n" +
             "F1: this list of keys\r\n" +
             "\r\n" +
             "Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.\r\n";
@@ -468,6 +480,117 @@ namespace BarkPark
         public static string About(string version) { return "Bark Park " + version + "\r\nA Mastodon and Telegram client for everyone.\r\n\r\nBark Park uses the Telegram API and is part of the Telegram ecosystem. It is not made by Telegram."; }
         public const string CannotDismissOnly = "This is your only buffer.";
         public const string MenuTelegram = "&Telegram";
+        // settings
+        public const string MenuSettings = "Settin&gs...";
+        public const string MenuHideBoosts = "Hide &boosts";
+        public const string MenuNoEmojis = "Remove &emojis from posts and names";
+        public const string SettingsTitle = "Settings";
+        public const string SetResume = "Start &where I left off when Bark Park opens";
+        public const string SetHideBoosts = "Hide &boosts";
+        public const string SetNoEmojis = "Remove &emojis from posts and names";
+        public const string SetOrderLabel = "&Order of posts:";
+        public static readonly string[] SetOrders = { "Newest on top", "Newest at the bottom" };
+        public const string SetTimesLabel = "&Times are told as:";
+        public static readonly string[] SetTimeStyles = { "How long ago", "The clock time", "Both" };
+        public const string SetShowApp = "Say which &app a post came from";
+        public const string SetAutoFetch = "&Check for new posts every minute";
+        public const string SetSounds = "Play &sounds";
+        public const string SetChooseSounds = "C&hoose sounds...";
+        public const string SetFilters = "&Filters...";
+        public const string SetPictures = "Show &pictures";
+        public const string SetInline = "Show pictures &inside the list";
+        public const string SetTextLabel = "Te&xt size:";
+        public static readonly string[] SetTextSizes = { "Normal", "Larger", "Largest" };
+        public const string SetContrast = "High contrast co&lors";
+        public const string SetFun = "&Dog park words and pictures";
+        public const string SetUpdates = "Look for a new &version when Bark Park opens";
+        public const string SettingsSaved = "Settings saved.";
+        public const string PlaceNotFound = "The place where you left off is too far back to find, so this starts at the newest.";
+
+        // Telegram: files, pins, groups and blocking
+        public const string MenuTgMedia = "Play or &view media...";
+        public const string MenuTgPin = "Pi&n or unpin message";
+        public const string MenuTgPinned = "Pinne&d messages...";
+        public const string MenuTgNewGroup = "New &group...";
+        public const string MenuTgGroup = "Group &members and settings...";
+        public const string MenuTgBlock = "&Block or unblock this person...";
+        public const string MenuTgBlocked = "Bloc&ked people...";
+        public const string TgNothingToPlay = "There's nothing here to play or view.";
+        public const string TgChooseMessage = "Choose a message first.";
+        public static string TgSaveFile(string name, string size) { return "Save the file " + name + ", " + size + ", to your Downloads folder? Only open files from people you trust."; }
+        public static string TgFileSaved(string name) { return "Saved to Downloads as " + name + "."; }
+        public static string TgSize(long bytes)
+        {
+            if (bytes < 1000) return Count(bytes, "byte", "bytes");
+            if (bytes < 1000000) return Count(bytes / 1000, "kilobyte", "kilobytes");
+            return Count(bytes / 1000000, "megabyte", "megabytes");
+        }
+        public const string TgPinned = "pinned";
+        public const string TgPinTitle = "Pin message";
+        public static readonly string[] TgPinGroup = { "Pin and tell the members", "Pin quietly" };
+        public static readonly string[] TgPinPerson = { "Pin for both of you", "Pin only for you" };
+        public const string TgNowPinned = "Pinned.";
+        public const string TgNowUnpinned = "Unpinned.";
+        public const string TgPinnedTitle = "Pinned messages. Enter goes to one";
+        public const string TgNoPinned = "Nothing is pinned in this chat.";
+        public const string TgPinTooOld = "That message is too far back to go to. Here it is.";
+        public const string TgNewGroupTitle = "New group";
+        public const string TgGroupNameLabel = "Group &name:";
+        public const string TgPickPeople = "People to add. Space chooses or unchooses one";
+        public const string TgPickPerson = "Choose a person";
+        public const string TgChosen = ", chosen";
+        public const string TgNotChosen = ", not chosen";
+        public const string TgNeedName = "Type a name for the group.";
+        public const string TgNeedPeople = "Choose at least one person.";
+        public const string TgNoContacts = "There's nobody to add yet. Add contacts or start a chat in your Telegram app first.";
+        public static string TgGroupMade(string name) { return "Group " + name + " is made."; }
+        public static string TgNotAdded(string names) { return "Telegram's privacy settings didn't allow adding: " + names + "."; }
+        public static string TgGroupTitle(string name) { return "Group: " + name; }
+        public const string TgMembersLabel = "&Members:";
+        public static string TgMemberCount(int shown, int total)
+        {
+            return total > shown ? "Showing " + shown + " of " + Count(total, "member", "members") + "." : Count(total, "member", "members") + ".";
+        }
+        public const string TgAddButton = "&Add someone...";
+        public const string TgRemoveButton = "&Remove from group";
+        public const string TgAdminButton = "Make or unmake a&dmin";
+        public const string TgRenameButton = "Re&name group...";
+        public const string TgLeaveButton = "&Leave group...";
+        public const string TgBlockButton = "&Block this person...";
+        public static string TgAdded(string who) { return who + " was added."; }
+        public static string TgRemoved(string who) { return who + " was removed."; }
+        public static string TgRemoveQuestion(string who) { return "Remove " + who + " from the group?"; }
+        public static string TgMadeAdmin(string who) { return who + " is now an admin."; }
+        public static string TgUnmadeAdmin(string who) { return who + " is no longer an admin."; }
+        public static string TgRenamed(string name) { return "The group is now called " + name + "."; }
+        public static string TgLeaveQuestion(string name) { return "Leave the group " + name + "?"; }
+        public static string TgLeft(string name) { return "You left " + name + "."; }
+        public const string TgChooseMember = "Choose a member first.";
+        public const string TgThatsYou = "you";
+        public const string TgOwner = "owner";
+        public const string TgAdmin = "admin";
+        public const string TgNotGroup = "That isn't a group. Choose a group first.";
+        public const string TgNoMembers = "Telegram doesn't let you see who is in this group.";
+        public const string TgNoGroupMade = "Telegram didn't make the group.";
+        public const string TgUnknownPerson = "Bark Park doesn't know enough about that person yet. Open the chat list and try again.";
+        public const string TgChoosePerson = "Choose a chat with a person, or a message they wrote.";
+        public const string TgNotYourself = "That's you.";
+        public static string TgBlockQuestion(string who)
+        {
+            return "Block " + who + " and delete your chat with them?\r\n\r\nThe chat is deleted from your side and can't be brought back. They keep their copy.";
+        }
+        public static string TgBlockedNow(string who) { return who + " is blocked and the chat is deleted."; }
+        public static string TgBlockedKeptChat(string who) { return who + " is blocked, but the chat couldn't be deleted. "; }
+        public static string TgUnblockQuestion(string who) { return who + " is blocked. Unblock them?"; }
+        public static string TgUnblocked(string who) { return who + " is unblocked."; }
+        public const string TgBlockedTitle = "Blocked people. Enter unblocks one";
+        public const string TgNobodyBlocked = "You haven't blocked anyone on Telegram.";
+        public const string TgNotAllowed = "Telegram says you aren't allowed to do that here. It may need an admin.";
+        public const string TgPrivacy = "Their privacy settings don't allow that.";
+        public const string TgAlreadyIn = "They're already in the group.";
+        public const string TgTooFew = "Telegram needs at least one other person it can add.";
+        public const string TgNoChange = "Nothing changed.";
+
         public const string MenuTgSignIn = "Sign &in to Telegram...";
         public const string MenuTgSignOut = "Sign &out of Telegram...";
         public const string MenuTgChats = "&Chats";

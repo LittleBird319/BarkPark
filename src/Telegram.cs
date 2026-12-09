@@ -9,7 +9,7 @@ using TL;
 
 namespace BarkPark
 {
-    class TelegramService : IDisposable
+    partial class TelegramService : IDisposable
     {
         const int ChatsAtOnce = 100, MessagesAtOnce = 40;
 
@@ -26,6 +26,8 @@ namespace BarkPark
         public event Action<string, int> Unread;
         public event Action<string, string> Typing;
         public event Action Lost;
+        /// <summary>Chat, message numbers, and whether they are now pinned.</summary>
+        public event Action<string, int[], bool> Pins;
 
         static TelegramService()
         {
@@ -97,7 +99,14 @@ namespace BarkPark
         void Remember(IPeerInfo who, string key, bool replace = false)
         {
             if (who == null || key == null) return;
-            lock (_peers) if (replace || !_peers.ContainsKey(key)) _peers[key] = who;
+            lock (_peers)
+            {
+                IPeerInfo had;
+                // A full copy always beats a cut-down one.
+                var cut = _peers.TryGetValue(key, out had) && had is User && ((User)had).flags.HasFlag(User.Flags.min)
+                    && who is User && !((User)who).flags.HasFlag(User.Flags.min);
+                if (replace || had == null || cut) _peers[key] = who;
+            }
         }
 
         IPeerInfo Peer(string key)
@@ -218,6 +227,16 @@ namespace BarkPark
                 {
                     if (Deleted != null) Deleted(null, ((UpdateDeleteMessages)update).messages);
                 }
+                else if (update is UpdatePinnedMessages)
+                {
+                    var p = (UpdatePinnedMessages)update;
+                    if (Pins != null) Pins(TelegramMap.KeyOf(p.peer), p.messages, p.flags.HasFlag(UpdatePinnedMessages.Flags.pinned));
+                }
+                else if (update is UpdatePinnedChannelMessages)
+                {
+                    var p = (UpdatePinnedChannelMessages)update;
+                    if (Pins != null) Pins("s" + p.channel_id, p.messages, p.flags.HasFlag(UpdatePinnedChannelMessages.Flags.pinned));
+                }
                 else if (update is UpdateReadHistoryInbox)
                 {
                     var r = (UpdateReadHistoryInbox)update;
@@ -268,6 +287,11 @@ namespace BarkPark
                 case "PHONE_CODE_INVALID": return S.TgBadCode;
                 case "PHONE_CODE_EXPIRED": return S.TgOldCode;
                 case "PASSWORD_HASH_INVALID": return S.TgBadPassword;
+                case "CHAT_ADMIN_REQUIRED": case "RIGHT_FORBIDDEN": case "CHAT_WRITE_FORBIDDEN": return S.TgNotAllowed;
+                case "USER_PRIVACY_RESTRICTED": case "USER_NOT_MUTUAL_CONTACT": return S.TgPrivacy;
+                case "USER_ALREADY_PARTICIPANT": return S.TgAlreadyIn;
+                case "USERS_TOO_FEW": return S.TgTooFew;
+                case "CHAT_NOT_MODIFIED": return S.TgNoChange;
                 case "AUTH_KEY_UNREGISTERED": case "SESSION_REVOKED": case "SESSION_EXPIRED": return S.TgSignedOutThere;
                 default: return rpc.Message;
             }

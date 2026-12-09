@@ -1,0 +1,345 @@
+// Bark Park - Telegram in the main window, second part: media, pins, groups and blocking.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    partial class MainForm
+    {
+        bool _tgActing;
+
+        /// <summary>The sound for what a message carries, or null.</summary>
+        static string MessageSound(TgMessage m)
+        {
+            return m.Kind == null ? null : m.Kind == "file" ? "picture" : m.Kind;
+        }
+
+        TelegramService Connected()
+        {
+            if (_tg == null) Speech.Say(Storage.LoadTelegram() == null ? S.TgNotSignedIn : S.TgNotConnected);
+            return _tg;
+        }
+
+        /// <summary>The chat you're in, or the one selected in the chat list.</summary>
+        TgChat HereChat()
+        {
+            var item = Selected;
+            string key = _current != null && _current.Kind == "tg" ? _current.Argument : item != null && item.Chat != null ? item.Chat.Key : null;
+            TgChat chat;
+            return key != null && _tgChats.TryGetValue(key, out chat) ? chat : null;
+        }
+
+        async Task TgDo(Func<Task> act)
+        {
+            if (_tgActing) { Speech.Say(S.Busy); return; }
+            _tgActing = true;
+            try { await act(); }
+            catch (Exception ex) { Sounds.Play("error"); Speech.Say(S.TgFailed + TelegramService.Explain(ex)); }
+            finally { _tgActing = false; }
+        }
+
+        bool Yes(string question)
+        {
+            return MessageBox.Show(Form.ActiveForm ?? this, question, S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        // ---- media ----
+
+        async void TgPlay()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var item = Selected;
+            var m = item == null ? null : item.Message ?? (item.Chat == null ? null : item.Chat.Last);
+            if (m == null || m.File == null || m.Kind == null) { Speech.Say(S.TgNothingToPlay); return; }
+            if (m.Kind == "file") { await TgSaveFile(tg, m); return; }
+            var type = m.Kind == "picture" ? "image" : m.Kind == "voice" ? "audio" : m.Kind;
+            var media = new Media { Id = m.ChatKey + "-" + m.Id, Type = type, Description = TgText.Body(m) };
+            var document = m.File as TL.Document;
+            var mime = document == null ? "image/jpeg" : document.mime_type ?? "";
+            var suggested = mime == "audio/ogg" ? ".ogg" : mime == "audio/mpeg" ? ".mp3" : mime == "audio/mp4" ? ".m4a"
+                : mime == "video/webm" ? ".webm" : mime == "image/webp" ? ".webp" : mime == "image/png" ? ".png"
+                : Path.GetExtension(MediaFiles.SafeName(m.FileName));
+            bool told = false;
+            try
+            {
+                using (var d = new MediaDialog(new List<Media> { media }, async (x, folder) =>
+                {
+                    Directory.CreateDirectory(folder);
+                    var path = Path.Combine(folder, "telegram" + m.Id + MediaFiles.Extension(suggested, type));
+                    await tg.Download(m, path);
+                    return path;
+                }, true, async () =>
+                {
+                    // Playing a voice or video message marks it as heard, as in Telegram's own apps.
+                    if (told || m.Mine || (m.Kind != "voice" && m.Kind != "video")) return;
+                    told = true;
+                    try { await tg.MarkListened(m); } catch (Exception) { }
+                }))
+                    d.ShowDialog(this);
+            }
+            catch (Exception ex) { Failed(ex); }
+        }
+
+        /// <summary>Other files are only saved, never opened for you.</summary>
+        async Task TgSaveFile(TelegramService tg, TgMessage m)
+        {
+            var name = MediaFiles.SafeName(m.FileName);
+            if (!Yes(S.TgSaveFile(name, S.TgSize(m.Size)))) return;
+            await TgDo(async () =>
+            {
+                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                Directory.CreateDirectory(folder);
+                var path = Path.Combine(folder, name);
+                for (int n = 2; File.Exists(path); n++)
+                    path = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + " " + n + Path.GetExtension(name));
+                Speech.Say(S.MediaGetting);
+                var part = path + ".part";
+                try
+                {
+                    await tg.Download(m, part);
+                    File.Move(part, path);
+                }
+                finally { if (File.Exists(part)) File.Delete(part); }
+                // Marked as from the internet, so Windows warns before running it.
+                try { File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); } catch (Exception) { }
+                Sounds.Play("update");
+                Speech.Say(S.TgFileSaved(Path.GetFileName(path)));
+            });
+        }
+
+        // ---- pins ----
+
+        async void TgPin()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var m = Selected == null ? null : Selected.Message;
+            if (m == null) { Speech.Say(S.TgChooseMessage); return; }
+            bool unpin = m.Pinned, quiet = false, onlyMe = false;
+            if (!unpin)
+            {
+                bool person = m.ChatKey.StartsWith("u");
+                int choice = Ask.Choose(this, S.TgPinTitle, person ? S.TgPinPerson : S.TgPinGroup);
+                if (choice < 0) return;
+                if (person) onlyMe = choice == 1; else quiet = choice == 1;
+            }
+            await TgDo(async () =>
+            {
+                await tg.Pin(m.ChatKey, m.Id, unpin, quiet, onlyMe);
+                TgPinsChanged(m.ChatKey, new[] { m.Id }, !unpin);
+                Speech.Say(unpin ? S.TgNowUnpinned : S.TgNowPinned);
+            });
+        }
+
+        void TgPinsChanged(string chat, int[] ids, bool pinned)
+        {
+            bool shown = false;
+            foreach (var b in _buffers.Where(x => x.Key == "tg:" + chat))
+                foreach (var i in b.All.Where(i => ids.Contains(i.Message.Id)))
+                {
+                    shown |= b == _current && i.Message.Pinned != pinned;
+                    i.Message.Pinned = pinned;
+                }
+            if (shown) Redraw();
+        }
+
+        async void TgShowPinned()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var chat = HereChat();
+            if (chat == null) { Speech.Say(S.TgPickChat); return; }
+            List<TgMessage> pinned = null;
+            await TgDo(async () => pinned = await tg.Pinned(chat.Key));
+            if (pinned == null) return;
+            if (pinned.Count == 0) { Speech.Say(S.TgNoPinned); return; }
+            var now = DateTime.UtcNow;
+            int at = Ask.Choose(this, S.TgPinnedTitle, pinned.Select(m => TgText.Line(m, now, (TimeStyle)_settings.Times)).ToList());
+            if (at < 0) return;
+            var wanted = pinned[at];
+            OpenChat(chat);
+            var buffer = _buffers.First(b => b.Key == "tg:" + chat.Key);
+            // Opening a chat for the first time fetches it: wait for that.
+            for (int i = 0; i < 100 && buffer.Busy; i++) await Task.Delay(100);
+            await TgDo(async () => await OlderUntil(tg, buffer, wanted.Id));
+            if (buffer != _current) return;
+            var row = buffer.All.FirstOrDefault(i => i.Message.Id == wanted.Id);
+            if (row == null || !View(buffer).Contains(row))
+            {
+                MessageBox.Show(this, S.TgPinTooOld + "\r\n\r\n" + TgText.Full(wanted, now, (TimeStyle)_settings.Times), S.AppName);
+                return;
+            }
+            buffer.Place = row;
+            ShowList(false);
+            _list.Focus();
+        }
+
+        /// <summary>Gets older messages, a few pages at most, until this one is there.</summary>
+        async Task OlderUntil(TelegramService tg, Timeline b, int id)
+        {
+            for (int page = 0; page < 10 && b.All.Count > 0 && b.All.Min(i => i.Message.Id) > id; page++)
+            {
+                var older = await tg.History(b.Argument, b.All.Min(i => i.Message.Id));
+                if (tg != _tg || b.AddMessages(older.Select(Item.Of)).Count == 0) break;
+            }
+        }
+
+        // ---- groups ----
+
+        async void TgNewGroup()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            await TgDo(async () =>
+            {
+                var people = await tg.People();
+                if (people.Count == 0) { Speech.Say(S.TgNoContacts); return; }
+                string name;
+                List<string> chosen;
+                using (var d = new TgNewGroupDialog(people))
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    name = d.GroupName;
+                    chosen = d.People;
+                }
+                var made = await tg.CreateGroup(name, chosen);
+                var chat = new TgChat { Key = made.Item1, Title = name, IsGroup = true };
+                _tgChats[chat.Key] = chat;
+                var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
+                if (list != null) list.MoveChatToTop(chat);
+                Sounds.Play("sent");
+                var words = S.TgGroupMade(TgText.Name(name));
+                // A box, so it isn't talked over while the new group opens.
+                if (made.Item2.Count > 0) MessageBox.Show(this, S.TgNotAdded(string.Join(", ", made.Item2.Select(TgText.Name))), S.AppName);
+                OpenChat(chat);
+                Speech.Say(words);
+            });
+        }
+
+        async void TgGroup()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var chat = HereChat();
+            if (chat == null || !chat.IsGroup) { Speech.Say(S.TgNotGroup); return; }
+            await TgDo(async () =>
+            {
+                var info = await tg.Members(chat.Key);
+                bool left;
+                string name;
+                using (var d = new TgGroupDialog(tg, chat.Key, chat.Title, info, who => BlockPerson(tg, who.Key, who.Name)))
+                {
+                    d.ShowDialog(this);
+                    left = d.LeftGroup;
+                    name = d.GroupName;
+                }
+                if (left)
+                {
+                    Forget(chat.Key);
+                    Speech.Say(S.TgLeft(TgText.Name(chat.Title)));
+                    return;
+                }
+                if (name == chat.Title) return;
+                chat.Title = name;
+                foreach (var b in _buffers.Where(x => x.Key == "tg:" + chat.Key)) b.Title = name;
+                RememberBuffers();
+                FillBufferList();
+                Redraw();
+            });
+        }
+
+        /// <summary>Takes a chat that is gone out of the chat list and closes its buffer.</summary>
+        void Forget(string key)
+        {
+            _tgChats.Remove(key);
+            var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
+            if (list != null) list.All.RemoveAll(i => i.Id == key);
+            bool wasHere = _current != null && _current.Key == "tg:" + key;
+            _buffers.RemoveAll(b => b.Key == "tg:" + key);
+            if (wasHere)
+            {
+                _current = null;
+                Switch(list ?? _buffers[0], false);
+            }
+            else
+            {
+                FillBufferList();
+                RedrawInPlace();
+            }
+            RememberBuffers();
+        }
+
+        // ---- blocking ----
+
+        async void TgToggleBlock()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            // The person who wrote the selected message, or the person the chat is with.
+            var item = Selected;
+            var m = item == null ? null : item.Message;
+            string key = null, name = null;
+            if (m != null && !m.Mine && m.SenderKey != null && m.SenderKey.StartsWith("u")) { key = m.SenderKey; name = m.Sender; }
+            else
+            {
+                var chat = HereChat();
+                if (chat != null && !chat.IsGroup) { key = chat.Key; name = chat.Title; }
+            }
+            if (key == null) { Speech.Say(S.TgChoosePerson); return; }
+            await TgDo(async () => await BlockPerson(tg, key, name));
+        }
+
+        /// <summary>Blocks and deletes your chat with them, after asking. Someone already blocked can be unblocked.</summary>
+        async Task BlockPerson(TelegramService tg, string key, string name)
+        {
+            var who = TgText.Name(name);
+            // Never yourself: that would delete your Saved Messages.
+            if (tg.IsMe(key)) { Speech.Say(S.TgNotYourself); return; }
+            try
+            {
+                if (await tg.IsBlocked(key))
+                {
+                    if (!Yes(S.TgUnblockQuestion(who))) return;
+                    await tg.Unblock(key);
+                    Speech.Say(S.TgUnblocked(who));
+                    return;
+                }
+                if (!Yes(S.TgBlockQuestion(who))) return;
+                await tg.Block(key);
+            }
+            catch (Exception ex) { Sounds.Play("error"); Speech.Say(S.TgFailed + TelegramService.Explain(ex)); return; }
+            try { await tg.DeleteChat(key); }
+            catch (Exception ex) { Sounds.Play("error"); Speech.Say(S.TgBlockedKeptChat(who) + TelegramService.Explain(ex)); return; }
+            Forget(key);
+            Sounds.Play("dismiss");
+            Speech.Say(S.TgBlockedNow(who));
+        }
+
+        async void TgBlockedList()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            await TgDo(async () =>
+            {
+                var people = await tg.Blocked();
+                if (people.Count == 0) { Speech.Say(S.TgNobodyBlocked); return; }
+                TgPerson who;
+                using (var d = new TgPersonDialog(S.TgBlockedTitle, people))
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK || d.Person == null) return;
+                    who = d.Person;
+                }
+                if (!Yes(S.TgUnblockQuestion(TgText.Name(who.Name)))) return;
+                await tg.Unblock(who.Key);
+                Speech.Say(S.TgUnblocked(TgText.Name(who.Name)));
+            });
+        }
+    }
+}

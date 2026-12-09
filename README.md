@@ -7,6 +7,17 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.1
+
+- Fixed: a quoted post now reads as "Quoting Sam: what Sam said", in the list and in the full post, instead of "RE:" and a web address. If it can't be shown, Bark Park says so.
+- Settings window: Ctrl+Shift+S.
+- New choices: start where you left off, hide boosts, and remove emojis from posts and names (also in the View menu).
+- Telegram: Ctrl+M plays voice messages, audio and video, shows pictures, and saves other files to Downloads. Messages with media, and voice messages, have their own sounds.
+- Telegram groups: Ctrl+Shift+N makes one; Ctrl+Shift+G shows the members and lets you add, remove, make admins, rename and leave.
+- Telegram pins: Ctrl+Shift+I pins or unpins, Ctrl+Shift+L lists pinned messages.
+- Telegram blocking: Ctrl+Shift+B asks, then blocks and deletes your copy of the chat. Ctrl+Shift+U lists blocked people, to unblock.
+- Safety: files fetched for playing are only ever saved as picture, sound or video files.
+
 ## Version 3.0
 
 - Telegram, first part. Sign in from the new Telegram menu with your own api_id and api_hash from my.telegram.org. Your chats (people, bots and groups) are in the "Telegram chats" buffer (Ctrl+Shift+T). Enter opens a chat, Ctrl+P writes to it, Ctrl+R replies, Ctrl+O loads older messages. New messages arrive by themselves, and Ctrl+A reads them aloud.

@@ -28,6 +28,7 @@ namespace BarkPark
         public MainForm()
         {
             Item.Look = _settings;
+            Emoji.Hide = _settings.NoEmojis;
             S.Fun = _settings.Fun;
             Look.Size = _settings.TextSize;
             Look.High = _settings.HighContrast;
@@ -81,6 +82,7 @@ namespace BarkPark
             };
             _timer.Tick += async (s, e) => await CheckForNew();
             Shown += Start;
+            FormClosing += (s, e) => RememberPlaces();
         }
 
         // ---- menus ----
@@ -182,6 +184,8 @@ namespace BarkPark
                 Choice_(S.MenuTimeBoth, () => SetTimes(TimeStyle.Both), _settings.Times == 2),
                 new ToolStripSeparator(),
                 Switch_(S.MenuShowApp, !_settings.NoApp, on => { _settings.NoApp = !on; Redraw(); }),
+                Switch_(S.MenuHideBoosts, _settings.HideBoosts, on => { _settings.HideBoosts = on; RedrawInPlace(); }),
+                Switch_(S.MenuNoEmojis, _settings.NoEmojis, on => { _settings.NoEmojis = on; Emoji.Hide = on; Retitle(); }),
                 new ToolStripSeparator(),
                 Choice_(S.MenuTextNormal, () => SetTextSize(0), _settings.TextSize == 0),
                 Choice_(S.MenuTextLarger, () => SetTextSize(1), _settings.TextSize == 1),
@@ -189,6 +193,7 @@ namespace BarkPark
                 Switch_(S.MenuContrast, _settings.HighContrast, on => { _settings.HighContrast = on; Look.High = on; Look.Theme(this); }));
 
             var options = Menu_(S.MenuOptions,
+                Item_(S.MenuSettings, EditSettings, Keys.Control | Keys.Shift | Keys.S),
                 Item_(S.MenuFilters, EditFilters),
                 Switch_(S.MenuAutoFetch, !_settings.NoAutoFetch, on => _settings.NoAutoFetch = !on),
                 Switch_(S.MenuFun, _settings.Fun, on => { _settings.Fun = on; S.Fun = on; Retitle(); }),
@@ -203,6 +208,15 @@ namespace BarkPark
                 Item_(S.MenuTgSignIn, TgSignIn),
                 Item_(S.MenuTgChats, OpenChats, Keys.Control | Keys.Shift | Keys.T),
                 Item_(S.MenuTgWrite, () => TgWrite(false), Keys.None, "Ctrl+P"),
+                Item_(S.MenuTgMedia, TgPlay, Keys.None, "Ctrl+M"),
+                Item_(S.MenuTgPin, TgPin, Keys.Control | Keys.Shift | Keys.I),
+                Item_(S.MenuTgPinned, TgShowPinned, Keys.Control | Keys.Shift | Keys.L),
+                new ToolStripSeparator(),
+                Item_(S.MenuTgNewGroup, TgNewGroup, Keys.Control | Keys.Shift | Keys.N),
+                Item_(S.MenuTgGroup, TgGroup, Keys.Control | Keys.Shift | Keys.G),
+                new ToolStripSeparator(),
+                Item_(S.MenuTgBlock, TgToggleBlock, Keys.None, "Ctrl+Shift+B"),
+                Item_(S.MenuTgBlocked, TgBlockedList, Keys.None, "Ctrl+Shift+U"),
                 Item_(S.MenuTgSignOut, TgSignOut));
 
             var help = Menu_(S.MenuHelp,
@@ -238,16 +252,22 @@ namespace BarkPark
         void SetTextSize(int size)
         {
             _settings.TextSize = size;
-            Look.Size = size;
             SaveSettings();
+            ApplyTextSize();
+            MenuChanged();
+            Speech.Say(size == 0 ? S.MenuTextNormal : size == 1 ? S.MenuTextLarger : S.MenuTextLargest);
+        }
+
+        void ApplyTextSize()
+        {
+            int size = _settings.TextSize;
+            Look.Size = size;
             Font = new Font(SystemFonts.MessageBoxFont.FontFamily, Look.MainPoints);
             _table.ColumnStyles[0].Width = (int)(220 * Look.Scale);
             _picture.Width = (int)(220 * Look.Scale);
             // Bigger text needs the room.
             if (size == 0) { WindowState = FormWindowState.Normal; ClientSize = new Size(960, 600); CenterToScreen(); }
             else WindowState = FormWindowState.Maximized;
-            MenuChanged();
-            Speech.Say(size == 0 ? S.MenuTextNormal : size == 1 ? S.MenuTextLarger : S.MenuTextLargest);
         }
 
         void MenuChanged() { BeginInvoke((Action)BuildMenu); }

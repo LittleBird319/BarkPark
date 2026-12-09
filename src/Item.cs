@@ -54,7 +54,7 @@ namespace BarkPark
             if (Tag != null) return "#" + Tag.Name;
             if (Account != null)
             {
-                var bio = PostText.OneLine(PostText.FromHtml(Account.Note));
+                var bio = PostText.OneLine(Emoji.Clean(PostText.FromHtml(Account.Note), Account.Emojis));
                 return PostText.OneLine(Account.Name) + " (@" + Account.Acct + ")" + (bio.Length > 0 ? ": " + bio : "");
             }
             if (Notification != null)
@@ -77,7 +77,7 @@ namespace BarkPark
             if (Tag != null) return Line(nowUtc);
             if (Account != null)
             {
-                var bio = PostText.FromHtml(Account.Note);
+                var bio = Emoji.Clean(PostText.FromHtml(Account.Note), Account.Emojis);
                 return (PostText.OneLine(Account.Name) + "\n@" + Account.Acct + "\n" + (bio.Length > 0 ? bio + "\n" : "") +
                     S.Count(Account.Posts, "post", "posts") + ", " + S.Count(Account.Followers, "follower", "followers") +
                     ", following " + Account.Following).Replace("\n", "\r\n");

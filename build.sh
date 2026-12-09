@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 R=/usr/lib/mono/4.8-api
 VERSION=$(sed -n 's/.*Version = "\([0-9.]*\)".*/\1/p' src/Mastodon.cs)
 mkdir -p build dist
-REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/System.Net.Http.dll -r:$R/System.Runtime.Serialization.dll -r:$R/System.Xml.dll -r:$R/System.Security.dll -r:$R/Microsoft.CSharp.dll -r:$R/Facades/netstandard.dll -r:lib/WTelegramClient.dll"
-mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Item.cs src/Filters.cs src/Timeline.cs src/TelegramData.cs src/TelegramMap.cs src/Telegram.cs tests/TelegramTests.cs tests/Tests.cs
+REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/System.Net.Http.dll -r:$R/System.Runtime.Serialization.dll -r:$R/System.Xml.dll -r:$R/System.Security.dll -r:$R/Microsoft.CSharp.dll -r:$R/Facades/netstandard.dll -r:lib/WTelegramClient.dll -r:lib/Concentus.dll -r:lib/Concentus.Oggfile.dll"
+mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Emoji.cs src/MediaFiles.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Item.cs src/Filters.cs src/Timeline.cs src/TelegramData.cs src/TelegramMap.cs src/Telegram.cs tests/TelegramTests.cs tests/Tests.cs
 cp lib/*.dll build/
 mono build/tests.exe
 mcs -target:winexe -langversion:7 -optimize+ -win32icon:src/BarkPark.ico $REFS -r:$R/System.Windows.Forms.dll -r:$R/System.Drawing.dll -r:$R/Accessibility.dll \
