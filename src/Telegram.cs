@@ -25,6 +25,12 @@ namespace BarkPark
         public event Action<string, int[]> Deleted;
         /// <summary>The chat, the message, and its reactions now.</summary>
         public event Action<string, int, List<TgReaction>> Reacted;
+        /// <summary>The chat, and until when it's muted (null: not muted).</summary>
+        public event Action<string, DateTime?> MuteChanged;
+        /// <summary>The chat, and the newest of your messages someone there has now read.</summary>
+        public event Action<string, int> SeenUpTo;
+        /// <summary>The chat, and its draft now (null: none), from this or another device.</summary>
+        public event Action<string, string> DraftChanged;
         public event Action<string, int> Unread;
         public event Action<string, string> Typing;
         public event Action Lost;
@@ -127,7 +133,114 @@ namespace BarkPark
             if (!TelegramMap.Shown(chat)) return null;
             var m = raw as TL.Message;
             var origin = m != null && m.fwd_from != null && m.fwd_from.from_id != null ? Peer(TelegramMap.KeyOf(m.fwd_from.from_id)) : null;
-            return TelegramMap.Message(raw, chat, raw.From == null ? null : Peer(TelegramMap.KeyOf(raw.From)), _myId, origin);
+            var result = TelegramMap.Message(raw, chat, raw.From == null ? null : Peer(TelegramMap.KeyOf(raw.From)), _myId, origin);
+            // Channel posts have no "read" (Telegram counts views instead), and Saved Messages are only yours.
+            var broadcast = chat as Channel;
+            if (result != null && result.Mine && key != "u" + _myId && (broadcast == null || !broadcast.IsChannel)) result.Unseen = !SeenBy(key, result.Id);
+            return result;
+        }
+
+        // ---- read receipts ----
+
+        /// <summary>For each chat, the newest of your messages someone there has read.</summary>
+        readonly Dictionary<string, int> _readOut = new Dictionary<string, int>();
+
+        /// <summary>True if someone in the chat has read it, or if Bark Park doesn't know (never claims "not seen" by guessing).</summary>
+        bool SeenBy(string key, int id)
+        {
+            int max;
+            lock (_readOut) return !_readOut.TryGetValue(key, out max) || id <= max;
+        }
+
+        void ReadUpTo(string key, int max)
+        {
+            if (key == null) return;
+            lock (_readOut)
+            {
+                int had;
+                if (_readOut.TryGetValue(key, out had) && had >= max) return;
+                _readOut[key] = max;
+            }
+            if (SeenUpTo != null) SeenUpTo(key, max);
+        }
+
+        // ---- replies ----
+
+        /// <summary>Messages seen lately, by "chat/id", so a reply can say who it answers without asking Telegram.</summary>
+        readonly Dictionary<string, TgMessage> _known = new Dictionary<string, TgMessage>();
+
+        void Know(TgMessage m)
+        {
+            lock (_known)
+            {
+                if (_known.Count > 5000) _known.Clear();
+                _known[m.ChatKey + "/" + m.Id] = m;
+            }
+        }
+
+        TgMessage Known(string key, int id)
+        {
+            TgMessage m;
+            lock (_known) _known.TryGetValue(key + "/" + id, out m);
+            return m;
+        }
+
+        /// <summary>Messages in one chat, by number, newest Telegram has. Deleted ones are left out.</summary>
+        public async Task<List<TgMessage>> Messages(string key, IEnumerable<int> ids)
+        {
+            var wanted = ids.Select(i => (InputMessage)new InputMessageID { id = i }).ToArray();
+            if (wanted.Length == 0) return new List<TgMessage>();
+            var channel = Peer(key) as Channel;
+            var page = channel != null
+                ? await Task.Run(() => _client.Channels_GetMessages(channel, wanted))
+                : await Task.Run(() => _client.Messages_GetMessages(wanted));
+            foreach (var m in page.Messages) RememberWho(m, page.UserOrChat);
+            var found = page.Messages.Select(Map).Where(m => m != null && m.ChatKey == key).ToList();
+            foreach (var m in found) Know(m);
+            return found;
+        }
+
+        /// <summary>The message a reply answers: remembered, or asked for. Null if it's gone.</summary>
+        public async Task<TgMessage> Original(string key, int id)
+        {
+            var had = Known(key, id);
+            if (had != null) return had;
+            return (await Messages(key, new[] { id })).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Fills in who each reply answers. Messages on the same page are used first; the rest are asked for,
+        /// a chat at a time. If Telegram can't say, the reply just says it answers a message.
+        /// </summary>
+        async Task<List<TgMessage>> WithReplies(List<TgMessage> list)
+        {
+            foreach (var m in list) Know(m);
+            var missing = list.Where(m => m.ReplyToId != 0 && Known(m.ChatKey, m.ReplyToId) == null).GroupBy(m => m.ChatKey);
+            foreach (var chat in missing)
+            {
+                try { await Messages(chat.Key, chat.Select(m => m.ReplyToId).Distinct().ToList()); }
+                catch (Exception) { }
+            }
+            foreach (var m in list.Where(m => m.ReplyToId != 0))
+            {
+                var o = Known(m.ChatKey, m.ReplyToId);
+                if (o == null) continue;
+                m.ReplyToMine = o.Mine;
+                m.ReplyToWho = o.Sender;
+                // A quoted part says more than the start of the message.
+                if (string.IsNullOrEmpty(m.ReplyToText))
+                {
+                    var said = TgText.Body(o);
+                    m.ReplyToText = said.Length > 100 ? said.Substring(0, 100) + "..." : said;
+                }
+            }
+            return list;
+        }
+
+        async Task<TgMessage> WithReply(TgMessage m)
+        {
+            if (m != null) await WithReplies(new List<TgMessage> { m });
+            return m;
         }
 
         /// <summary>Remembers who wrote a message and, if it was forwarded, who first wrote it.</summary>
@@ -151,13 +264,22 @@ namespace BarkPark
                 var who = Peer(key);
                 if (!TelegramMap.Shown(who)) continue;
                 var top = all.Messages.FirstOrDefault(m => m.ID == d.TopMessage && TelegramMap.KeyOf(m.Peer) == key);
+                // Known before the last message is put into words, so it can say whether it's been seen.
+                ReadUpTo(key, d.read_outbox_max_id);
+                var draft = d.draft as DraftMessage;
+                var channel = who as Channel;
                 chats.Add(new TgChat
                 {
                     Key = key,
                     Title = key == "u" + _myId ? S.TgSaved : TelegramMap.NameOf(who),
                     IsGroup = who is ChatBase,
+                    IsChannel = channel != null && channel.IsChannel,
+                    CantPost = !TelegramMap.CanPost(channel),
                     Muted = d.notify_settings != null && d.notify_settings.mute_until > DateTime.UtcNow,
+                    MutedUntil = d.notify_settings != null && d.notify_settings.mute_until > DateTime.UtcNow ? d.notify_settings.mute_until : (DateTime?)null,
                     Unread = d.unread_count,
+                    ReadInboxMax = d.read_inbox_max_id,
+                    Draft = draft == null || string.IsNullOrWhiteSpace(draft.message) ? null : draft.message,
                     Last = Map(top),
                 });
             }
@@ -178,17 +300,17 @@ namespace BarkPark
             var input = Input(key);
             var page = await Task.Run(() => _client.Messages_GetHistory(input, before, default(DateTime), 0, MessagesAtOnce));
             foreach (var m in page.Messages) RememberWho(m, page.UserOrChat);
-            return page.Messages.Select(Map).Where(m => m != null).ToList();
+            return await WithReplies(page.Messages.Select(Map).Where(m => m != null).ToList());
         }
 
         public async Task<TgMessage> Send(string key, string text, int replyTo)
         {
             var input = Input(key);
             var sent = await Task.Run(() => _client.SendMessageAsync(input, text, null, replyTo));
-            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Text = text, Date = DateTime.UtcNow };
+            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Text = text, Date = DateTime.UtcNow, ReplyToId = replyTo };
             m.ChatKey = key;
             m.Mine = true;
-            return m;
+            return await WithReply(m);
         }
 
         /// <summary>Sends a file, with words under it. Pictures go as pictures; anything else as a file.</summary>
@@ -200,10 +322,58 @@ namespace BarkPark
                 var file = await _client.UploadFileAsync(path);
                 return await _client.SendMediaAsync(input, caption, file, null, replyTo);
             });
-            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Text = caption, Media = S.TgFile, Date = DateTime.UtcNow };
+            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Text = caption, Media = S.TgFile, Date = DateTime.UtcNow, ReplyToId = replyTo };
             m.ChatKey = key;
             m.Mine = true;
-            return m;
+            return await WithReply(m);
+        }
+
+        /// <summary>Sends a recorded voice message (Ogg Opus), so it shows and plays as one in every Telegram app.</summary>
+        public async Task<TgMessage> SendVoice(string key, string oggPath, int seconds, int replyTo)
+        {
+            var input = Input(key);
+            var sent = await Task.Run(async () =>
+            {
+                var file = await _client.UploadFileAsync(oggPath);
+                var media = new InputMediaUploadedDocument
+                {
+                    file = file,
+                    mime_type = "audio/ogg",
+                    attributes = new DocumentAttribute[] { new DocumentAttributeAudio { flags = DocumentAttributeAudio.Flags.voice, duration = seconds } },
+                };
+                return await _client.SendMessageAsync(input, "", media, replyTo);
+            });
+            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Media = S.TgVoice, Kind = "voice", Date = DateTime.UtcNow, ReplyToId = replyTo };
+            m.ChatKey = key;
+            m.Mine = true;
+            return await WithReply(m);
+        }
+
+        // ---- polls ----
+
+        /// <summary>Votes, by Telegram's names for the answers, then returns the message with the poll as it is now.</summary>
+        public async Task<TgMessage> Vote(string key, int id, string[] options)
+        {
+            var input = Input(key);
+            await Task.Run(() => _client.Messages_SendVote(input, id, options));
+            return (await Messages(key, new[] { id })).FirstOrDefault();
+        }
+
+        // ---- muting ----
+
+        /// <summary>Telegram's "for good": the furthest time it takes.</summary>
+        public static readonly DateTime Forever = new DateTime(2038, 1, 19, 0, 0, 0, DateTimeKind.Utc);
+
+        /// <summary>Mutes a chat until a time, or unmutes it (null).</summary>
+        public async Task Mute(string key, DateTime? until)
+        {
+            var input = Input(key);
+            var settings = new InputPeerNotifySettings
+            {
+                flags = InputPeerNotifySettings.Flags.has_mute_until,
+                mute_until = until ?? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            };
+            await Task.Run(() => _client.Account_UpdateNotifySettings(new InputNotifyPeer { peer = input }, settings));
         }
 
         /// <summary>Changes the words of a message you sent. Returns it as it is now, if Telegram said.</summary>
@@ -280,6 +450,8 @@ namespace BarkPark
                         try { await Chats(); } catch (Exception) { }
                     }
                     var m = Map(raw);
+                    if (m != null && m.ReplyToId != 0) { try { await WithReply(m); } catch (Exception) { } }
+                    else if (m != null) Know(m);
                     var handler = added != null ? Arrived : Edited;
                     if (m != null && handler != null) handler(m);
                 }
@@ -301,6 +473,31 @@ namespace BarkPark
                 {
                     var p = (UpdatePinnedChannelMessages)update;
                     if (Pins != null) Pins("s" + p.channel_id, p.messages, p.flags.HasFlag(UpdatePinnedChannelMessages.Flags.pinned));
+                }
+                else if (update is UpdateReadHistoryOutbox)
+                {
+                    var r = (UpdateReadHistoryOutbox)update;
+                    ReadUpTo(TelegramMap.KeyOf(r.peer), r.max_id);
+                }
+                else if (update is UpdateReadChannelOutbox)
+                {
+                    var r = (UpdateReadChannelOutbox)update;
+                    ReadUpTo("s" + r.channel_id, r.max_id);
+                }
+                else if (update is UpdateDraftMessage)
+                {
+                    var d = (UpdateDraftMessage)update;
+                    var draft = d.draft as DraftMessage;
+                    if (d.top_msg_id == 0 && DraftChanged != null)
+                        DraftChanged(TelegramMap.KeyOf(d.peer), draft == null || string.IsNullOrWhiteSpace(draft.message) ? null : draft.message);
+                }
+                else if (update is UpdateNotifySettings)
+                {
+                    // Muted or unmuted in another Telegram app.
+                    var n = (UpdateNotifySettings)update;
+                    var peer = n.peer as NotifyPeer;
+                    if (peer != null && n.notify_settings != null && MuteChanged != null)
+                        MuteChanged(TelegramMap.KeyOf(peer.peer), n.notify_settings.mute_until > DateTime.UtcNow ? n.notify_settings.mute_until : (DateTime?)null);
                 }
                 else if (update is UpdateMessageReactions)
                 {

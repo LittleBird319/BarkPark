@@ -257,6 +257,7 @@ namespace BarkPark
             if (id != _soundedPost)
             {
                 _soundedPost = id;
+                if (message != null && message.Sponsored) TgSponsoredShown(message);
                 var kind = message != null ? MessageSound(message) : PostText.MediaKind(post);
                 if (kind != null) Sounds.Play(kind);
             }
@@ -302,6 +303,7 @@ namespace BarkPark
             if (IsTgSearch(_current)) { OpenTgResult(item); return; }
             if (item.Chat != null) { OpenChat(item.Chat); return; }
             if (item.Tag != null) { OpenTag(item.Tag.Name); return; }
+            if (IsTelegram(_current) && TgEnter(item)) return;
             _full.Focus();
             _full.Select(0, 0);
         }

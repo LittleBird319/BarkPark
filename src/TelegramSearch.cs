@@ -25,7 +25,7 @@ namespace BarkPark
                 if (m.Peer != null) Remember(page.UserOrChat(m.Peer), TelegramMap.KeyOf(m.Peer));
                 RememberWho(m, page.UserOrChat);
             }
-            return page.Messages.Select(Map).Where(m => m != null).ToList();
+            return await WithReplies(page.Messages.Select(Map).Where(m => m != null).ToList());
         }
 
         /// <summary>People and groups by name or @username: your own first, then public ones.</summary>

@@ -149,18 +149,35 @@ namespace BarkPark
         /// <summary>The file to send with the words, or null.</summary>
         string _file;
 
+        /// <summary>
+        /// For a new message: closed without sending, the words are kept as the chat's draft (as Telegram's apps
+        /// do) instead of asking whether to throw them away.
+        /// </summary>
+        readonly bool _drafts;
+
+        /// <summary>The words as they were when the window closed without sending; null if it was sent.</summary>
+        public string Unsent { get { return _sent ? null : _text.Text.Trim().Replace("\r\n", "\n"); } }
+
         /// <param name="send">Gets the words and the file chosen (null for none).</param>
         /// <param name="text">For editing: the words as they are now. Editing has no Attach button.</param>
         /// <param name="mayBeEmpty">For editing a picture or file: its words can all be taken away.</param>
-        public TgMessageDialog(string title, Func<string, string, Task> send, Action typing, string text = null, bool mayBeEmpty = false)
+        /// <param name="draft">For a new message: the chat's draft, to carry on with. Unsent words are kept as the draft.</param>
+        public TgMessageDialog(string title, Func<string, string, Task> send, Action typing, string text = null, bool mayBeEmpty = false, string draft = null, bool drafts = false)
             : base(title, 520, 260)
         {
             _send = send;
             _typing = typing;
             _was = text;
             _mayBeEmpty = mayBeEmpty;
+            _drafts = drafts && text == null;
             Add(_text, S.TgMessageLabel);
             if (text != null) _text.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            else if (!string.IsNullOrEmpty(draft))
+            {
+                _text.Text = draft.Replace("\r\n", "\n").Replace("\n", "\r\n");
+                // Carrying on from the end of it.
+                _text.SelectionStart = _text.TextLength;
+            }
             var go = Button(text != null ? S.SaveButton : S.SendButton, (s, e) => Go());
             var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
             if (text == null)
@@ -179,6 +196,14 @@ namespace BarkPark
             FormClosing += (s, e) =>
             {
                 if (_sending) { e.Cancel = true; return; }
+                if (_drafts)
+                {
+                    // The words become the draft; only a file would be lost.
+                    if (!_sent && _file != null &&
+                        MessageBox.Show(this, S.TgDiscardFile, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                            MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
+                    return;
+                }
                 bool changed = _was != null ? _text.Text.Trim() != _was.Trim() : _text.Text.Trim().Length > 0 || _file != null;
                 if (!_sent && changed &&
                     MessageBox.Show(this, S.TgDiscard, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question,

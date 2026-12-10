@@ -378,6 +378,7 @@ namespace BarkPark
         }
         public const string MediaGetting = "Getting the file.";
         public const string MediaPaused = "Paused.";
+        public const string MediaStopped = "Stopped.";
         public const string MediaDefaultPlayer = "Windows' own player can't play this one, so it's opening in the player on your computer.";
         public const string MediaFailed = "That file couldn't be played here. Press the Open in browser button.";
         public const string BrowserButton = "&Open in browser";
@@ -494,13 +495,22 @@ namespace BarkPark
             "Telegram\r\n" +
             "Control+Shift+T: your chats; press it again to go back to Mastodon. Telegram and Mastodon each have their own buffers, and this is the way between them\r\n" +
             "Control+F, in Telegram: search messages in all chats or this one, or find people and groups. Enter on a result opens the chat\r\n" +
-            "Enter: open the selected chat\r\n" +
-            "Control+P: write a message to the chat\r\n" +
+            "Enter: open the selected chat. On a voice message or sound, play it right here; Enter again pauses, and Escape stops. On a picture, video or file, open it as Control+M does\r\n" +
+            "Control+P: write a message to the chat. If you close without sending, your words are kept as the chat's draft, on all your devices; erase them all and close to remove it\r\n" +
             "Control+R: reply to the selected message\r\n" +
+            "Control+U: go to the first message that was unread when you came to this chat\r\n" +
+            "Control+I: about the person who wrote the selected message, or the one this chat is with: username, last seen, bio and birthday\r\n" +
+            "Your own messages say \"not seen yet\" until someone in the chat reads them\r\n" +
+            "In channels, Telegram's sponsored messages come after the newest post and say \"Sponsored\" first. Enter asks before opening where one leads\r\n" +
             "Alt+A, while writing: attach a picture or file to send, with your words under it. Press it again to take the file away\r\n" +
             "Control+E: edit a message you sent\r\n" +
             "Control+B: forward the selected message to another chat\r\n" +
             "Control+L: react to the selected message, or take your reaction back\r\n" +
+            "Control+T: go to the message the selected reply answers\r\n" +
+            "Control+V: vote in a poll, or see its results\r\n" +
+            "Control+Shift+R: record a voice message and send it\r\n" +
+            "Control+Shift+X: voice message speed: 1x, 1.5x or 2x, keeping voices at their own pitch. Works while one is playing\r\n" +
+            "Control+Shift+M: mute or unmute this chat\r\n" +
             "Control+O: load older messages\r\n" +
             "Control+Enter: send, while writing\r\n" +
             "Control+M: play or view the media in a message, or save its file\r\n" +
@@ -603,6 +613,62 @@ namespace BarkPark
         public static string TgReacted(string name) { return "Reacted with " + name + "."; }
         public const string TgReactionTakenBack = "Reaction taken back.";
         public const string TgReactionNotAllowed = "This chat doesn't allow that reaction.";
+        // replies
+        public static string TgReplyingTo(string who) { return "replying to " + who; }
+        public const string TgYouLower = "you";
+        public const string TgReplyingToMessage = "replying to a message";
+        public const string MenuTgReplyTo = "Go to the message this &replies to";
+        public const string TgNotAReply = "This message isn't a reply.";
+        public const string TgReplyGone = "The message it replies to has been deleted.";
+        // polls
+        public const string MenuTgVote = "&Vote or see poll results...";
+        public static string TgPollIs(string question) { return "Poll: " + question; }
+        public const string TgRightAnswer = "(right answer)";
+        // muting
+        public const string MenuTgMute = "Mute or unmute this c&hat...";
+        public static string TgMuteQuestion(string chat) { return "Mute " + chat + "? It makes no sound then, except when someone mentions or replies to you."; }
+        public static string TgMutedQuestion(string chat, string until) { return chat + " is muted" + (until.Length > 0 ? " " + until : "") + "."; }
+        public const string TgDontMute = "Don't mute";
+        public const string TgMuteHour = "For 1 hour";
+        public const string TgMuteEight = "For 8 hours";
+        public const string TgMuteTwoDays = "For 2 days";
+        public const string TgMuteForGood = "Until I unmute it";
+        public const string TgKeepMuted = "Keep it muted";
+        public const string TgUnmute = "Unmute";
+        public static string TgMutedFor(string time) { return "for " + time; }
+        public const string TgUntilUnmuted = "until you unmute it";
+        public static string TgMutedNow(string chat, string until) { return chat + " muted " + until + "."; }
+        public static string TgUnmuted(string chat) { return chat + " unmuted."; }
+        // voice messages
+        public const string MenuTgVoice = "Record a voice &message...";
+        public static string TgVoiceTitle(string chat) { return "Voice message to " + chat; }
+        public const string TgVoiceState = "&Recording:";
+        public const string TgVoiceReady = "Press Record to start, using your default microphone.";
+        public static string TgVoiceAsReply(string who) { return "Send as a reply to " + who; }
+        public const string TgRecordButton = "Re&cord";
+        public const string TgStopButton = "&Stop";
+        public const string TgRecordAgainButton = "Re&cord again";
+        public const string TgListenButton = "&Listen";
+        public static string TgRecording(string time) { return "Recording, " + time + ". Press Stop when you're done."; }
+        public const string TgRecordingNow = "Recording.";
+        public static string TgRecorded(string time, int pieces)
+        {
+            return (pieces > 1 ? "Recorded " + time + " in all, from " + pieces + " parts." : "Recorded " + time + ".")
+                + " Listen, send it, continue recording, or record again.";
+        }
+        public const string TgContinueButton = "Co&ntinue recording";
+        public static string MenuTgSpeed(string speed) { return "Voice message s&peed: " + speed; }
+        public static string TgSpeedName(int percent) { return percent == 150 ? "1.5x" : percent == 200 ? "2x" : "1x, normal"; }
+        public static string TgSpeedNow(string speed) { return "Voice messages play at " + speed + "."; }
+        public const string TgRecordingMore = "Recording more.";
+        public const string TgPieceTooShort = "That part was too short, so it wasn't added.";
+        public const string TgVoiceLongest = "Voice messages here can be up to 10 minutes, so recording stopped.";
+        public const string TgVoiceTooShort = "That was too short to send. Record again.";
+        public const string TgVoiceNothingYet = "Record something first.";
+        public const string TgVoiceAgain = "Record again? What you recorded is thrown away.";
+        public const string TgVoiceDiscard = "Throw away this voice message?";
+        public const string TgSendingVoice = "Sending the voice message.";
+        public const string TgNoMicrophone = "Bark Park couldn't record. Check that a microphone is connected, and that Windows lets desktop apps use it (Settings, Privacy, Microphone). ";
         public const string TgTooManyReactions = "This message has as many different reactions as Telegram allows. Choose one already on it.";
         public static string TgDeleteChatQuestion(string who)
         {
@@ -740,6 +806,53 @@ namespace BarkPark
         public static string TgTyping(string who) { return who + " is typing."; }
         public const string TgYou = "You";
         public const string TgGroup = "group";
+        public const string TgChannel = "channel";
+
+        // Read receipts
+        public const string TgNotSeen = "not seen yet";
+
+        // First unread message
+        public const string MenuTgFirstUnread = "Go to the first &unread message";
+        public const string TgNoUnreadHere = "No unread messages here.";
+        public static string TgFirstUnread(int count) { return count == 1 ? "The unread message." : "First of " + count + " unread messages."; }
+        public const string TgUnreadNotLoaded = "Fetching older messages to find where you stopped reading.";
+
+        // About a person
+        public const string MenuTgAbout = "&About this person";
+        public static string TgAboutTitle(string name) { return "About " + name; }
+        public const string TgAboutWhom = "Pick a person's message, or a one-to-one chat, to hear about them.";
+        public const string TgDeletedAccount = "Deleted account";
+        public const string TgIsBot = "A bot";
+        public const string TgScam = "Telegram warns: reported as a scam";
+        public const string TgFake = "Telegram warns: reported as pretending to be someone else";
+        public const string TgVerified = "Verified by Telegram";
+        public static string TgUsernameIs(string names) { return "Username: " + names; }
+        public static string TgPhoneIs(string phone) { return "Phone: " + phone; }
+        public const string TgOnlineNow = "Online now";
+        public static string TgLastSeen(string ago) { return "Last seen " + ago; }
+        public const string TgSeenRecently = "Last seen recently";
+        public const string TgSeenThisWeek = "Last seen within a week";
+        public const string TgSeenThisMonth = "Last seen within a month";
+        public const string TgMutualContact = "In your contacts, and you're in theirs";
+        public const string TgContactOfYours = "In your contacts";
+        public static string TgBirthdayIs(string day) { return "Birthday: " + day; }
+        public static string TgGroupsInCommon(int n) { return Count(n, "group", "groups") + " in common"; }
+        public const string TgBio = "Bio:";
+
+        // Drafts
+        public static string TgDraftIs(string words) { return "Draft: " + words; }
+        public const string TgDraftKept = "Kept as a draft.";
+        public const string TgDraftRemoved = "Draft removed.";
+        public const string TgDraftFailed = "Couldn't keep the draft: ";
+        public const string TgDiscardFile = "The file can't be kept with a draft. Close anyway? Your words are kept.";
+
+        // Channels and their sponsored messages
+        public const string TgSponsored = "Sponsored";
+        public const string TgSponsor = "Sponsor";
+        public static string TgSponsorOpens(string where) { return "Enter opens: " + where; }
+        public static string TgSponsorQuestion(string url) { return "Open this sponsored link in your browser?\r\n\r\n" + url; }
+        public const string TgCantPost = "Only the channel's admins can post here.";
+        public const string TgNotAMessage = "That's a sponsored message, not one from the channel.";
         public const string TgMuted = "muted";
         public const string TgSaved = "Saved Messages";
         public const string TgNoName = "Someone";

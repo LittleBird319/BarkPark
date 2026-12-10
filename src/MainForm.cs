@@ -212,6 +212,13 @@ namespace BarkPark
                 Item_(S.MenuTgEdit, TgEdit, Keys.None, "Ctrl+E"),
                 Item_(S.MenuTgForward, TgForward, Keys.None, "Ctrl+B"),
                 Item_(S.MenuTgReact, TgReact, Keys.None, "Ctrl+L"),
+                Item_(S.MenuTgVoice, TgRecordVoice, Keys.Control | Keys.Shift | Keys.R),
+                Item_(S.MenuTgSpeed(S.TgSpeedName(VoiceSpeed)), TgNextSpeed, Keys.Control | Keys.Shift | Keys.X),
+                Item_(S.MenuTgReplyTo, TgGoToReply, Keys.None, "Ctrl+T"),
+                Item_(S.MenuTgFirstUnread, TgFirstUnread, Keys.Control | Keys.U),
+                Item_(S.MenuTgAbout, TgAbout, Keys.None, "Ctrl+I"),
+                Item_(S.MenuTgVote, TgVote, Keys.None, "Ctrl+V"),
+                Item_(S.MenuTgMute, TgMute, Keys.None, "Ctrl+Shift+M"),
                 Item_(S.MenuTgMedia, TgPlay, Keys.None, "Ctrl+M"),
                 Item_(S.MenuTgPin, TgPin, Keys.Control | Keys.Shift | Keys.I),
                 Item_(S.MenuTgPinned, TgShowPinned, Keys.Control | Keys.Shift | Keys.L),
@@ -298,6 +305,7 @@ namespace BarkPark
                 if (keyData == Keys.Left) { Step(-1); return true; }
                 if (keyData == Keys.Right) { Step(1); return true; }
                 if (keyData == Keys.Enter) { ReadSelected(); return true; }
+                if (keyData == Keys.Escape && TgStopPlaying()) return true;
                 if (keyData == Keys.Delete) { DeletePost(); return true; }
                 if (keyData == (Keys.Shift | Keys.Delete) && IsTelegram(_current)) { TgDeleteMessage(); return true; }
             }

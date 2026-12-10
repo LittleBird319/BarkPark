@@ -22,6 +22,11 @@ namespace BarkPark
         public bool Loaded, Busy;
         /// <summary>True once this run has applied "start empty".</summary>
         public bool StartChecked;
+        /// <summary>
+        /// Telegram chats: where unread messages started when you last came to them (the newest one you'd read),
+        /// and how many there were; 0 and 0 for none.
+        /// </summary>
+        public int UnreadAfter, UnreadCount;
         string _older, _newer;
         // What you cleared away, so an automatic check doesn't bring it straight back.
         readonly HashSet<string> _cleared = new HashSet<string>();

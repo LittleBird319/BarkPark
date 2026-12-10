@@ -30,8 +30,7 @@ namespace BarkPark
         }
 
         /// <summary>
-        /// Channels are left out: Telegram requires an app that shows them to show its sponsored messages too,
-        /// which Bark Park doesn't do yet.
+        /// Chats Bark Park shows. Channels are shown too, with the sponsored messages Telegram requires apps to show in them.
         /// </summary>
         public static bool Shown(IPeerInfo who)
         {
@@ -40,7 +39,86 @@ namespace BarkPark
             var group = who as Chat;
             if (group != null && (group.flags.HasFlag(Chat.Flags.left) || group.flags.HasFlag(Chat.Flags.deactivated))) return false;
             var channel = who as Channel;
-            return channel == null || (!channel.IsChannel && !channel.flags.HasFlag(Channel.Flags.left));
+            return channel == null || !channel.flags.HasFlag(Channel.Flags.left);
+        }
+
+        /// <summary>For a channel: you can post in it. Always true for groups and people (null).</summary>
+        public static bool CanPost(Channel channel)
+        {
+            if (channel == null || !channel.IsChannel) return true;
+            if (channel.flags.HasFlag(Channel.Flags.creator)) return true;
+            return channel.admin_rights != null && channel.admin_rights.flags.HasFlag(ChatAdminRights.Flags.post_messages);
+        }
+
+        /// <summary>What Telegram lets you see about a person, one thing a line.</summary>
+        public static string AboutPerson(User u, UserFull full, DateTime nowUtc)
+        {
+            var lines = new List<string>();
+            lines.Add(u == null ? S.TgNoName : NameOf(u));
+            if (u != null)
+            {
+                if (u.flags.HasFlag(User.Flags.deleted)) lines.Add(S.TgDeletedAccount);
+                if (u.flags.HasFlag(User.Flags.bot)) lines.Add(S.TgIsBot);
+                if (u.flags.HasFlag(User.Flags.scam)) lines.Add(S.TgScam);
+                if (u.flags.HasFlag(User.Flags.fake)) lines.Add(S.TgFake);
+                if (u.flags.HasFlag(User.Flags.verified)) lines.Add(S.TgVerified);
+                var names = new List<string>();
+                if (!string.IsNullOrEmpty(u.username)) names.Add("@" + u.username);
+                if (u.usernames != null) names.AddRange(u.usernames.Where(n => n != null && n.flags.HasFlag(Username.Flags.active) && !string.IsNullOrEmpty(n.username)).Select(n => "@" + n.username));
+                names = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (names.Count > 0) lines.Add(S.TgUsernameIs(string.Join(", ", names)));
+                if (!string.IsNullOrEmpty(u.phone)) lines.Add(S.TgPhoneIs("+" + u.phone.TrimStart('+')));
+                var seen = LastSeen(u.status, nowUtc);
+                if (seen != null) lines.Add(seen);
+                if (u.flags.HasFlag(User.Flags.mutual_contact)) lines.Add(S.TgMutualContact);
+                else if (u.flags.HasFlag(User.Flags.contact)) lines.Add(S.TgContactOfYours);
+            }
+            if (full != null)
+            {
+                if (full.birthday != null && full.birthday.day > 0 && full.birthday.month >= 1 && full.birthday.month <= 12)
+                {
+                    var month = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(full.birthday.month);
+                    lines.Add(S.TgBirthdayIs(month + " " + full.birthday.day + (full.birthday.flags.HasFlag(Birthday.Flags.has_year) ? ", " + full.birthday.year : "")));
+                }
+                if (full.common_chats_count > 0) lines.Add(S.TgGroupsInCommon(full.common_chats_count));
+                if (!string.IsNullOrWhiteSpace(full.about)) { lines.Add(""); lines.Add(S.TgBio); lines.Add(full.about.Trim()); }
+            }
+            return string.Join("\r\n", lines);
+        }
+
+        /// <summary>"Online now", "Last seen 5 minutes ago", "Last seen recently"; null if they hide it completely.</summary>
+        public static string LastSeen(UserStatus status, DateTime nowUtc)
+        {
+            if (status is UserStatusOnline) return S.TgOnlineNow;
+            var off = status as UserStatusOffline;
+            if (off != null) return S.TgLastSeen(PostText.Age(off.was_online.ToUniversalTime().ToString("o"), nowUtc));
+            if (status is UserStatusRecently) return S.TgSeenRecently;
+            if (status is UserStatusLastWeek) return S.TgSeenThisWeek;
+            if (status is UserStatusLastMonth) return S.TgSeenThisMonth;
+            return null;
+        }
+
+        /// <summary>
+        /// A sponsored message as a row in the channel. Its id is above any real message's, so it sits after the
+        /// newest post, where Telegram requires it.
+        /// </summary>
+        public static TgMessage SponsoredMessage(SponsoredMessage s, string key, string channelTitle, int n)
+        {
+            return new TgMessage
+            {
+                ChatKey = key,
+                ChatTitle = channelTitle,
+                Id = int.MaxValue - n,
+                Sponsored = true,
+                Sender = string.IsNullOrWhiteSpace(s.title) ? S.TgSponsor : PostText.OneLine(s.title),
+                Text = s.message ?? "",
+                Date = DateTime.UtcNow,
+                SponsorId = s.random_id,
+                SponsorUrl = s.url,
+                SponsorButton = string.IsNullOrWhiteSpace(s.button_text) ? null : s.button_text,
+                SponsorInfo = string.Join("\n", new[] { s.sponsor_info, s.additional_info }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Reactions = new List<TgReaction>(),
+            };
         }
 
         /// <summary>
@@ -61,8 +139,8 @@ namespace BarkPark
                 return group.flags.HasFlag(Chat.Flags.deactivated) || group.flags.HasFlag(Chat.Flags.left) ? null
                     : new TgChat { Key = key, Title = NameOf(group), IsGroup = true };
             var big = who as Channel;
-            if (big == null || big.IsChannel) return null;
-            return new TgChat { Key = key, Title = NameOf(big), IsGroup = true, Username = big.username, CanJoin = big.flags.HasFlag(Channel.Flags.left) };
+            if (big == null) return null;
+            return new TgChat { Key = key, Title = NameOf(big), IsGroup = true, IsChannel = big.IsChannel, CantPost = !CanPost(big), Username = big.username, CanJoin = big.flags.HasFlag(Channel.Flags.left) };
         }
 
         /// <param name="chat">The person or group the message is in.</param>
@@ -119,7 +197,17 @@ namespace BarkPark
             }
             else if (m.media is MessageMediaContact) result.Media = S.TgContact;
             else if (m.media is MessageMediaGeo || m.media is MessageMediaGeoLive || m.media is MessageMediaVenue) result.Media = S.TgPlace;
-            else if (m.media is MessageMediaPoll) result.Media = S.TgPoll;
+            else if (m.media is MessageMediaPoll)
+            {
+                var mp = (MessageMediaPoll)m.media;
+                result.Media = S.TgPoll;
+                if (mp.poll != null)
+                {
+                    result.PollQuestion = mp.poll.question == null ? "" : mp.poll.question.text ?? "";
+                    result.Poll = PollOf(mp.poll, mp.results, mine);
+                    result.PollOptions = mp.poll.answers.OfType<PollAnswer>().Select(a => a.option).ToArray();
+                }
+            }
             else if (m.media != null && !(m.media is MessageMediaWebPage)) result.Media = S.TgSomething;
             if (secret)
             {
@@ -130,7 +218,53 @@ namespace BarkPark
                 result.File = null;
             }
             if (seconds > 0) result.Expires = m.date.AddSeconds(seconds);
+            // A reply to a message in this chat. Who wrote that is filled in later, once it's known.
+            var reply = m.reply_to as MessageReplyHeader;
+            if (reply != null && reply.reply_to_peer_id == null && reply.flags.HasFlag(MessageReplyHeader.Flags.has_reply_to_msg_id))
+            {
+                result.ReplyToId = reply.reply_to_msg_id;
+                if (!string.IsNullOrEmpty(reply.quote_text)) result.ReplyToText = PostText.OneLine(reply.quote_text);
+            }
             return result;
+        }
+
+        /// <summary>
+        /// A Telegram poll in Mastodon's form. Results are shown once you've voted, it's closed, or it's yours;
+        /// until then Telegram may not send them at all.
+        /// </summary>
+        public static Poll PollOf(TL.Poll p, PollResults r, bool mine)
+        {
+            var answers = p.answers.OfType<PollAnswer>().ToList();
+            var voters = r == null || r.results == null ? new PollAnswerVoters[0] : r.results;
+            bool closed = p.flags.HasFlag(TL.Poll.Flags.closed)
+                || (p.close_date != default(DateTime) && p.close_date.Year > 1970 && p.close_date <= DateTime.UtcNow);
+            var poll = new Poll
+            {
+                Id = p.id.ToString(),
+                Expired = closed,
+                ExpiresAt = !closed && p.close_date.Year > 1970 ? p.close_date.ToUniversalTime().ToString("o") : null,
+                Multiple = p.flags.HasFlag(TL.Poll.Flags.multiple_choice),
+                OwnVotes = new List<int>(),
+                Options = new List<PollOption>(),
+            };
+            long votes = 0;
+            for (int i = 0; i < answers.Count; i++)
+            {
+                var a = answers[i];
+                var v = voters.FirstOrDefault(x => x.option == a.option);
+                var title = PostText.OneLine(a.text == null ? "" : a.text.text ?? "");
+                if (v != null && v.flags.HasFlag(PollAnswerVoters.Flags.correct)) title += " " + S.TgRightAnswer;
+                if (v != null && v.flags.HasFlag(PollAnswerVoters.Flags.chosen)) poll.OwnVotes.Add(i);
+                poll.Options.Add(new PollOption { Title = title, VotesCount = v == null ? (long?)null : v.voters });
+                if (v != null) votes += v.voters;
+            }
+            bool counts = voters.Length > 0;
+            poll.Voted = poll.OwnVotes.Count > 0 || (mine && counts);
+            long people = r != null ? r.total_voters : 0;
+            // With one choice each, votes and people are the same.
+            poll.VotesCount = poll.Multiple ? votes : Math.Max(votes, people);
+            poll.VotersCount = poll.Multiple ? people : (long?)null;
+            return poll;
         }
 
         /// <summary>The reactions on a message, most first.</summary>

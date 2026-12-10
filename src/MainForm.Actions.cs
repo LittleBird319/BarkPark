@@ -77,6 +77,7 @@ namespace BarkPark
         /// <summary>Votes, or shows the results if the poll is closed, yours, or already voted in.</summary>
         async void Vote()
         {
+            if (IsTelegram(_current)) { TgVote(); return; }
             var post = SelectedPost();
             if (post == null) return;
             if (post.Poll == null) { Speech.Say(S.NoPollHere); return; }
@@ -282,6 +283,7 @@ namespace BarkPark
 
         void Thread_()
         {
+            if (IsTelegram(_current)) { TgGoToReply(); return; }
             var post = SelectedPost();
             if (post != null) Open("thread:" + post.Id, S.ThreadBuffer + ": " + post.Account.Name);
         }
@@ -290,6 +292,7 @@ namespace BarkPark
 
         async void Person()
         {
+            if (IsTelegram(_current)) { TgAbout(); return; }
             if (!Ready()) return;
             var item = Selected;
             var people = new List<Account>();
@@ -406,6 +409,7 @@ namespace BarkPark
 
         void ToggleMute()
         {
+            if (IsTelegram(_current)) { TgMute(); return; }
             ForPerson(async (api, who) =>
             {
                 var r = await RelationTo(api, who);

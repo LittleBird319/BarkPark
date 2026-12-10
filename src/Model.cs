@@ -288,6 +288,7 @@ namespace BarkPark
         [DataMember] public bool NoPictures;
         [DataMember] public bool NoInlinePictures;   // false: pictures show inside the list, under their posts
         [DataMember] public int TextSize;          // 0 normal, 1 larger, 2 largest
+        [DataMember] public int VoiceSpeed;        // Telegram voice messages, in percent; 0: normal (100)
         [DataMember] public bool HighContrast;
         [DataMember] public List<string> ClearAtStart;   // buffers that open empty
         [DataMember] public bool NoUpdateCheck;    // false: look for a new version when Bark Park opens

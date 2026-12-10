@@ -1,9 +1,12 @@
 // Bark Park - files fetched for playing: safe names, and turning voice messages into something Windows can play.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Concentus;
+using Concentus.Enums;
 using Concentus.Oggfile;
 
 namespace BarkPark
@@ -78,6 +81,174 @@ namespace BarkPark
             w.Write(new[] { 'f', 'm', 't', ' ' }); w.Write(16); w.Write((short)1); w.Write((short)1);
             w.Write(48000); w.Write(96000); w.Write((short)2); w.Write((short)16);
             w.Write(new[] { 'd', 'a', 't', 'a' }); w.Write(bytes);
+        }
+    }
+
+    /// <summary>Recorded sound into a Telegram voice message.</summary>
+    public static class VoiceFile
+    {
+        /// <summary>Turns a recorded .wav into an Ogg Opus voice message. Returns its length in seconds.</summary>
+        public static double ToOgg(string wavPath, string oggPath)
+        {
+            int rate;
+            var samples = ReadWav(wavPath, out rate);
+            if (samples.Length == 0) return 0;
+            using (var target = File.Create(oggPath))
+            {
+                var encoder = OpusCodecFactory.CreateEncoder(48000, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+                encoder.Bitrate = 32000;
+                var ogg = new OpusOggWriteStream(encoder, target, null, rate);
+                ogg.WriteSamples(samples, 0, samples.Length);
+                ogg.Finish();
+            }
+            return samples.Length / (double)rate;
+        }
+
+        /// <summary>
+        /// Joins recordings end to end into one .wav, at the first one's rate (others are resampled to it).
+        /// Returns the length in seconds.
+        /// </summary>
+        public static double Join(IList<string> wavs, string outPath)
+        {
+            var all = new List<short>();
+            int rate = 0;
+            foreach (var path in wavs)
+            {
+                int r;
+                var samples = ReadWav(path, out r);
+                if (rate == 0) rate = r;
+                all.AddRange(r == rate ? samples : Resample(samples, r, rate));
+            }
+            if (rate == 0) rate = 48000;
+            WriteWav(outPath, all.ToArray(), rate);
+            return all.Count / (double)rate;
+        }
+
+        static short[] Resample(short[] from, int fromRate, int toRate)
+        {
+            if (from.Length == 0 || fromRate <= 0) return from;
+            var to = new short[(int)((long)from.Length * toRate / fromRate)];
+            for (int i = 0; i < to.Length; i++)
+            {
+                double at = i * (double)fromRate / toRate;
+                int a = Math.Min((int)at, from.Length - 1), b = Math.Min(a + 1, from.Length - 1);
+                to[i] = (short)(from[a] + (from[b] - from[a]) * (at - a));
+            }
+            return to;
+        }
+
+        public static void WriteWav(string path, short[] samples, int rate)
+        {
+            using (var w = new BinaryWriter(File.Create(path)))
+            {
+                int bytes = samples.Length * 2;
+                w.Write(new[] { 'R', 'I', 'F', 'F' }); w.Write(36 + bytes); w.Write(new[] { 'W', 'A', 'V', 'E' });
+                w.Write(new[] { 'f', 'm', 't', ' ' }); w.Write(16); w.Write((short)1); w.Write((short)1);
+                w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+                w.Write(new[] { 'd', 'a', 't', 'a' }); w.Write(bytes);
+                var raw = new byte[bytes];
+                Buffer.BlockCopy(samples, 0, raw, 0, bytes);
+                w.Write(raw);
+            }
+        }
+
+        /// <summary>
+        /// Plays a voice faster (or slower) without changing its pitch, as Telegram's apps do. Short pieces are
+        /// laid end to end, each one placed where it fits the last best (overlap-add with a search), so voices
+        /// don't sound like chipmunks.
+        /// </summary>
+        public static short[] Stretch(short[] x, int rate, double speed)
+        {
+            if (x.Length == 0 || Math.Abs(speed - 1) < 0.01) return x;
+            int n = Math.Max(64, rate / 25);           // 40 ms pieces
+            int hs = n / 2;                            // one written every 20 ms
+            int ha = Math.Max(1, (int)Math.Round(hs * speed));   // taken from further along
+            int tol = Math.Max(8, rate / 100);         // looking 10 ms either way for the best fit
+            int frames = (x.Length - n - tol - hs) / ha;
+            if (frames < 2) return x;
+            var window = new float[n];
+            for (int i = 0; i < n; i++) window[i] = (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n));
+            var y = new float[frames * hs + n];
+            int prev = 0;
+            for (int k = 0; k < frames; k++)
+            {
+                int start = 0;
+                if (k > 0)
+                {
+                    // What would naturally follow the last piece; the start that sounds most like it wins.
+                    int natural = prev + hs, nominal = k * ha;
+                    double bestScore = double.MinValue;
+                    start = nominal;
+                    for (int d = -tol; d <= tol; d += 2)
+                    {
+                        int c = nominal + d;
+                        if (c < 0 || c + n > x.Length) continue;
+                        double score = 0;
+                        for (int i = 0; i < hs; i += 2) score += x[natural + i] * (double)x[c + i];
+                        if (score > bestScore) { bestScore = score; start = c; }
+                    }
+                }
+                int at = k * hs;
+                for (int i = 0; i < n; i++) y[at + i] += x[start + i] * window[i];
+                prev = start;
+            }
+            var result = new short[y.Length];
+            for (int i = 0; i < y.Length; i++) result[i] = (short)Math.Max(short.MinValue, Math.Min(short.MaxValue, y[i]));
+            return result;
+        }
+
+        /// <summary>A voice message's sound at a speed, as a new .wav beside it; the same file at normal speed.</summary>
+        public static string AtSpeed(string wavPath, int percent)
+        {
+            if (percent <= 0 || percent == 100 || !wavPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) return wavPath;
+            var faster = Path.ChangeExtension(wavPath, null) + " " + percent + ".wav";
+            if (File.Exists(faster)) return faster;
+            int rate;
+            var samples = ReadWav(wavPath, out rate);
+            WriteWav(faster, Stretch(samples, rate, percent / 100.0), rate);
+            return faster;
+        }
+
+        /// <summary>PCM sound as one channel of 16-bit samples, whatever the recorder gave.</summary>
+        public static short[] ReadWav(string path, out int rate)
+        {
+            rate = 48000;
+            var bytes = File.ReadAllBytes(path);
+            if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF" || Encoding.ASCII.GetString(bytes, 8, 4) != "WAVE")
+                throw new InvalidDataException("Not a WAV file.");
+            int channels = 1, bits = 16, at = 12;
+            while (at + 8 <= bytes.Length)
+            {
+                var id = Encoding.ASCII.GetString(bytes, at, 4);
+                int size = BitConverter.ToInt32(bytes, at + 4);
+                int body = at + 8;
+                if (id == "fmt ")
+                {
+                    channels = BitConverter.ToInt16(bytes, body + 2);
+                    rate = BitConverter.ToInt32(bytes, body + 4);
+                    bits = BitConverter.ToInt16(bytes, body + 14);
+                }
+                else if (id == "data")
+                {
+                    size = Math.Min(size, bytes.Length - body);
+                    int step = bits / 8 * channels;
+                    if (step <= 0) return new short[0];
+                    var result = new short[size / step];
+                    for (int i = 0; i < result.Length; i++)
+                    {
+                        int sum = 0;
+                        for (int c = 0; c < channels; c++)
+                        {
+                            int p = body + i * step + c * (bits / 8);
+                            sum += bits == 8 ? (bytes[p] - 128) << 8 : BitConverter.ToInt16(bytes, p);
+                        }
+                        result[i] = (short)(sum / channels);
+                    }
+                    return result;
+                }
+                at = body + size + (size & 1);
+            }
+            return new short[0];
         }
     }
 }

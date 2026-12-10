@@ -77,22 +77,23 @@ namespace BarkPark
             var m = item == null ? null : item.Message ?? (item.Chat == null ? null : item.Chat.Last);
             if (m == null || m.File == null || m.Kind == null) { Speech.Say(S.TgNothingToPlay); return; }
             if (m.Kind == "file") { await TgSaveFile(tg, m); return; }
+            // One thing playing at a time.
+            _inline.Close();
+            _inlineKey = null;
             var type = m.Kind == "picture" ? "image" : m.Kind == "voice" ? "audio" : m.Kind;
             var media = new Media { Id = m.ChatKey + "-" + m.Id, Type = type, Description = TgText.Body(m) };
-            var document = m.File as TL.Document;
-            var mime = document == null ? "image/jpeg" : document.mime_type ?? "";
-            var suggested = mime == "audio/ogg" ? ".ogg" : mime == "audio/mpeg" ? ".mp3" : mime == "audio/mp4" ? ".m4a"
-                : mime == "video/webm" ? ".webm" : mime == "image/webp" ? ".webp" : mime == "image/png" ? ".png"
-                : Path.GetExtension(MediaFiles.SafeName(m.FileName));
             bool told = false;
             try
             {
                 using (var d = new MediaDialog(new List<Media> { media }, async (x, folder) =>
                 {
                     Directory.CreateDirectory(folder);
-                    var path = Path.Combine(folder, "telegram" + m.Id + MediaFiles.Extension(suggested, type));
+                    var path = Path.Combine(folder, TgFileName(m));
                     await tg.Download(m, path);
-                    return path;
+                    // Voice messages at your chosen speed, keeping their pitch.
+                    int speed = VoiceSpeed;
+                    if (m.Kind != "voice" || speed == 100) return path;
+                    return await Task.Run(() => VoiceFile.AtSpeed(MediaFiles.Playback(path), speed));
                 }, true, async () =>
                 {
                     // Playing a voice or video message marks it as heard, as in Telegram's own apps.
@@ -138,8 +139,8 @@ namespace BarkPark
         {
             var tg = Connected();
             if (tg == null) return;
-            var m = Selected == null ? null : Selected.Message;
-            if (m == null) { Speech.Say(S.TgChooseMessage); return; }
+            var m = ChosenMessage();
+            if (m == null) return;
             bool unpin = m.Pinned, quiet = false, onlyMe = false;
             if (!unpin)
             {
@@ -363,6 +364,7 @@ namespace BarkPark
             var item = Selected;
             var m = item == null ? null : item.Message;
             if (m == null) { Speech.Say(S.TgChooseMessage); return; }
+            if (m.Sponsored) { Speech.Say(S.TgNotAMessage); return; }
             var key = m.ChatKey;
             bool saved = tg.IsMe(key), large = key.StartsWith("s"), person = key.StartsWith("u");
             TgChat chat;
@@ -401,6 +403,8 @@ namespace BarkPark
         {
             var m = Selected == null ? null : Selected.Message;
             if (m == null) Speech.Say(S.TgChooseMessage);
+            // Nothing can be done to an ad but read or open it.
+            else if (m.Sponsored) { Speech.Say(S.TgNotAMessage); return null; }
             return m;
         }
 

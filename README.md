@@ -7,6 +7,20 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.8
+
+- Telegram replies say who they answer: "Sam, replying to Ann: Me too", or "replying to you". The full message says what was said. Ctrl+T goes to the message a reply answers, loading older messages if needed.
+- Telegram: Ctrl+Shift+M mutes the chat for 1 hour, 8 hours, 2 days or until you unmute it, or unmutes it. Muted chats make no sound except when someone mentions or replies to you; a mute for a while ends by itself.
+- Telegram polls read like Mastodon's: the question and answers, and the counts once you've voted. Ctrl+V votes, or shows the results in a text box once you've voted or the poll is closed. Quiz answers say which is right, once you can see the results.
+- Telegram: Ctrl+Shift+R records a voice message with your default microphone. Record, Stop, Listen back, then Send, or record again; inside a chat you can send it as a reply to the selected message. It goes as a real voice message, which plays in every Telegram app. Continue recording adds to the end of what you've recorded, as often as you like, and it all goes as one voice message.
+- Telegram: Enter on a voice message or sound plays it right in the list, with no window. Enter again pauses and resumes; Escape stops. You can arrow around while it plays. Enter on a picture, video or file opens it as Ctrl+M does. Ctrl+M still opens the player, with its volume and position controls.
+- Telegram: read receipts. Your own messages say "not seen yet" until someone in the chat reads them, and stop saying it as soon as they do.
+- Telegram: Ctrl+U goes to the first message that was unread when you came to a chat, fetching older messages if needed.
+- Telegram: Ctrl+I tells you about a person: username, phone if they share it, when they were last online, bio, birthday, and how many groups you share. It works on the person who wrote the selected message, or the person a chat is with.
+- Telegram: drafts. Close the writing window without sending and your words are kept as the chat's draft, on all your devices, as in Telegram's apps. The chat list says "Draft:" with the words, and the next Ctrl+P carries on where you left off. Erase the words and close to remove it.
+- Telegram: channels. Channels now appear with your chats. Telegram requires apps that show channels to show its sponsored messages, so a channel can have one after its newest post. It says "Sponsored" first, and Enter asks before opening where it leads. Only a channel's admins can post in it.
+- Telegram: voice message speed. Ctrl+Shift+X (also in the Telegram menu) moves between 1x, 1.5x and 2x, and Bark Park remembers it. Voices keep their own pitch, as in Telegram's apps. While a voice message plays, it carries on from the same moment at the new speed. Music and other sound always play at normal speed.
+
 ## Version 3.7
 
 - Fixed: moving between buffers with Left and Right said the buffer you were leaving before the one you moved to, in Mastodon and Telegram. Now you only hear where you are.

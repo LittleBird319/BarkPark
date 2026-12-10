@@ -65,7 +65,7 @@ namespace BarkPark
             Activated += (s, e) => { SetOnline(true); MarkSeen(_current); };
             Deactivate += (s, e) => BeginInvoke((Action)(() => { if (Form.ActiveForm == null) SetOnline(false); }));
             FormClosing += (s, e) => { if (_tg != null) _tg.Dispose(); };
-            _tgTimer.Tick += (s, e) => RemoveExpired();
+            _tgTimer.Tick += (s, e) => { RemoveExpired(); EndMutes(); };
             _tgTimer.Start();
         }
 
@@ -83,6 +83,9 @@ namespace BarkPark
                 (chat == null ? !i.Message.ChatKey.StartsWith("s") : i.Message.ChatKey == chat)));
             tg.Pins += (chat, ids, pinned) => OnUi(tg, () => TgPinsChanged(chat, ids, pinned));
             tg.Reacted += (chat, id, reactions) => OnUi(tg, () => TgReactionsChanged(chat, id, reactions));
+            tg.MuteChanged += (chat, until) => OnUi(tg, () => TgMuteChanged(chat, until));
+            tg.SeenUpTo += (chat, max) => OnUi(tg, () => TgSeenUpTo(chat, max));
+            tg.DraftChanged += (chat, words) => OnUi(tg, () => TgDraftChanged(chat, words));
             tg.Unread += (key, n) => OnUi(tg, () => SetUnread(key, n));
             // Shown on the status line only: speaking it would talk over you.
             tg.Typing += (key, who) => OnUi(tg, () => { if (_current != null && _current.Key == "tg:" + key) _status.Text = S.TgTyping(who); });
@@ -234,6 +237,8 @@ namespace BarkPark
                     var messages = await tg.History(b.Argument, 0);
                     if (tg != _tg || !_buffers.Contains(b)) return nothing;
                     fresh = b.AddMessages(messages.Select(Item.Of));
+                    await TgAddSponsored(tg, b);
+                    if (tg != _tg || !_buffers.Contains(b)) return nothing;
                     // Back to the message you were on last time.
                     string row;
                     if (first && !StartsEmpty(b) && ResumePlaces.TryGetValue(b.Key, out row))
@@ -291,9 +296,13 @@ namespace BarkPark
         async void MarkSeen(Timeline b)
         {
             if (_tg == null || b == null || b != _current || b.Kind != "tg" || Form.ActiveForm != this) return;
-            var newest = b.All.Where(i => !i.Message.Mine).Select(i => i.Message.Id).DefaultIfEmpty(0).Max();
+            var newest = b.All.Where(i => !i.Message.Mine && !i.Message.Sponsored).Select(i => i.Message.Id).DefaultIfEmpty(0).Max();
             TgChat chat;
             if (newest == 0 || !_tgChats.TryGetValue(b.Argument, out chat) || chat.Unread == 0) return;
+            // Remembered for Ctrl+U before they count as read.
+            b.UnreadAfter = chat.ReadInboxMax;
+            b.UnreadCount = chat.Unread;
+            chat.ReadInboxMax = newest;
             chat.Unread = 0;
             try { await _tg.MarkRead(b.Argument, newest); } catch (Exception) { }
         }
@@ -443,17 +452,85 @@ namespace BarkPark
             var chat = HereChat();
             if (chat == null) { Speech.Say(S.TgPickChat); return; }
             var key = chat.Key;
-            var to = replying && item != null ? item.Message : null;
+            if (chat.CantPost) { Speech.Say(S.TgCantPost); return; }
+            var to = replying && item != null && item.Message != null && !item.Message.Sponsored ? item.Message : null;
             var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : TgText.Name(to.Sender)) : S.TgWriteTitle(TgText.Name(chat.Title));
+            var draft = chat.Draft;
+            string unsent;
             using (var d = new TgMessageDialog(title, async (words, file) =>
             {
                 int replyTo = to == null ? 0 : to.Id;
                 var sent = file == null ? await tg.Send(key, words, replyTo) : await tg.SendFile(key, file, words, replyTo);
                 if (tg == _tg) Arrived(sent);
-            }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }))
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-            Sounds.Play("tgsent");
-            Speech.Say(S.TgSent);
+            }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }, draft: draft, drafts: true))
+            {
+                var answer = d.ShowDialog(this);
+                unsent = d.Unsent;
+                if (answer == DialogResult.OK)
+                {
+                    // Sending clears the draft, on Telegram's side too.
+                    if (chat.Draft != null) { chat.Draft = null; RedrawChatList(); }
+                    Sounds.Play("tgsent");
+                    Speech.Say(S.TgSent);
+                    return;
+                }
+            }
+            KeepDraft(tg, chat, unsent);
+        }
+
+        /// <summary>Unsent words become the chat's draft on all your devices; no words remove it.</summary>
+        async void KeepDraft(TelegramService tg, TgChat chat, string words)
+        {
+            var now = string.IsNullOrWhiteSpace(words) ? null : words;
+            if (now == chat.Draft) return;
+            var had = chat.Draft;
+            chat.Draft = now;
+            RedrawChatList();
+            Speech.Say(now == null ? S.TgDraftRemoved : S.TgDraftKept);
+            try { await tg.SaveDraft(chat.Key, now); }
+            catch (Exception ex)
+            {
+                // Kept here for now, so nothing is lost; Telegram didn't take it.
+                Sounds.Play("error");
+                Speech.Say(S.TgDraftFailed + TelegramService.Explain(ex));
+                if (had != null && now == null) chat.Draft = had;
+            }
+        }
+
+        void RedrawChatList()
+        {
+            if (_current != null && _current.Key == "telegram") RedrawInPlace();
+        }
+
+        /// <summary>A draft changed, here or on another device.</summary>
+        void TgDraftChanged(string key, string words)
+        {
+            TgChat chat;
+            if (key == null || !_tgChats.TryGetValue(key, out chat) || chat.Draft == words) return;
+            chat.Draft = words;
+            RedrawChatList();
+        }
+
+        /// <summary>Someone read your messages: they stop saying "not seen yet".</summary>
+        void TgSeenUpTo(string key, int max)
+        {
+            TgChat chat;
+            bool listShown = false;
+            if (_tgChats.TryGetValue(key, out chat) && chat.Last != null && chat.Last.Unseen && chat.Last.Id <= max)
+            {
+                chat.Last = chat.Last.Copy();
+                chat.Last.Unseen = false;
+                listShown = _current != null && _current.Key == "telegram";
+            }
+            bool shown = false;
+            foreach (var b in _buffers.Where(x => x.Key == "tg:" + key || x.Kind == "tgsearch"))
+                foreach (var i in b.All.Where(i => i.Message != null && i.Message.ChatKey == key && i.Message.Unseen && i.Message.Id <= max))
+                {
+                    i.Message = i.Message.Copy();
+                    i.Message.Unseen = false;
+                    shown |= b == _current;
+                }
+            if (shown || listShown) RedrawInPlace();
         }
     }
 }
