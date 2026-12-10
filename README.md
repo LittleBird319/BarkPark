@@ -7,6 +7,11 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.2
+
+- Poll results (Ctrl+V on a poll that's closed, yours, or that you've voted in) open in a read-only text box you can arrow through line by line, instead of a message box: the question, then each answer on its own line, then the totals. Escape closes it.
+- Polls now say how many votes each answer got as well as its percentage, in the results, the list and the full post: "Dogs: 12 votes, 60 percent". In polls where people can pick more than one answer, the total says both, like "31 votes from 20 people".
+
 ## Version 3.1
 
 - Fixed: a quoted post now reads as "Quoting Sam: what Sam said", in the list and in the full post, instead of "RE:" and a web address. If it can't be shown, Bark Park says so.

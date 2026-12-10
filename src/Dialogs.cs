@@ -104,6 +104,31 @@ namespace BarkPark
         }
     }
 
+    /// <summary>
+    /// Text to read at your own pace: a read-only box you can arrow through line by line,
+    /// instead of a message box that a screen reader reads all at once.
+    /// </summary>
+    class TextViewDialog : Dialog
+    {
+        readonly TextBox _text = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 220, WordWrap = true };
+
+        public TextViewDialog(string title, string text) : base(title, 480, 320)
+        {
+            _text.Text = (text ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n");
+            Add(_text, title + ":");
+            var close = Button(S.CloseButton, null, DialogResult.Cancel);
+            Buttons(close);
+            CancelButton = close;
+            // Start at the top, with nothing selected, so reading begins on the first line.
+            Shown += (s, e) => { _text.Focus(); _text.Select(0, 0); _text.ScrollToCaret(); };
+        }
+
+        public static void View(IWin32Window owner, string title, string text)
+        {
+            using (var d = new TextViewDialog(title, text)) d.ShowDialog(owner);
+        }
+    }
+
     class SearchDialog : Dialog
     {
         readonly TextBox _words = new TextBox();

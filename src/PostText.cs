@@ -133,7 +133,8 @@ namespace BarkPark
             {
                 // With more than one choice each, shares are out of the people who voted.
                 long all = p.Multiple && p.VotersCount > 0 ? p.VotersCount.Value : p.VotesCount;
-                words += " " + (all > 0 ? (int)Math.Round(100.0 * option.VotesCount.Value / all, MidpointRounding.AwayFromZero) : 0) + " percent";
+                words += ": " + S.Count(option.VotesCount.Value, "vote", "votes") + ", " +
+                    (all > 0 ? (int)Math.Round(100.0 * option.VotesCount.Value / all, MidpointRounding.AwayFromZero) : 0) + " percent";
             }
             if (p.OwnVotes != null && p.OwnVotes.Contains(i)) words += " (your vote)";
             return words;
@@ -141,8 +142,9 @@ namespace BarkPark
 
         static string Totals(Poll p, DateTime nowUtc)
         {
-            var votes = p.Multiple && p.VotersCount != null
-                ? S.Count(p.VotersCount.Value, "voter", "voters") : S.Count(p.VotesCount, "vote", "votes");
+            // With more than one choice each, votes and people differ, so both are said.
+            var votes = S.Count(p.VotesCount, "vote", "votes");
+            if (p.Multiple && p.VotersCount != null) votes += " from " + S.Count(p.VotersCount.Value, "person", "people");
             return votes + ", " + Closing(p, nowUtc);
         }
 
@@ -151,7 +153,8 @@ namespace BarkPark
             if (p == null || p.Options == null) return "";
             var answers = new string[p.Options.Count];
             for (int i = 0; i < answers.Length; i++) answers[i] = Answer(p, i);
-            return "Poll: " + string.Join(", ", answers) + ". " + Totals(p, nowUtc) + ".";
+            // Semicolons between answers, since each answer's counts already use a comma.
+            return "Poll: " + string.Join("; ", answers) + ". " + Totals(p, nowUtc) + ".";
         }
 
         public static string PollLines(Poll p, DateTime nowUtc)
@@ -160,6 +163,18 @@ namespace BarkPark
             var b = new StringBuilder(p.Multiple ? "Poll, pick any number:\n" : "Poll, pick one:\n");
             for (int i = 0; i < p.Options.Count; i++) b.Append(Answer(p, i)).Append("\n");
             return b.Append(Totals(p, nowUtc)).ToString();
+        }
+
+        /// <summary>For the results window: the question, then one answer per line, then the totals.</summary>
+        public static string PollResults(Status post, Poll p, DateTime nowUtc)
+        {
+            if (p == null || p.Options == null) return "";
+            var b = new StringBuilder();
+            var question = post == null ? "" : FromHtml(post.Content).Trim();
+            if (question.Length > 0) b.Append(question).Append("\n\n");
+            for (int i = 0; i < p.Options.Count; i++) b.Append(Answer(p, i)).Append("\n");
+            var totals = Totals(p, nowUtc);
+            return b.Append("\n").Append(char.ToUpperInvariant(totals[0])).Append(totals.Substring(1)).Append(".").ToString();
         }
 
         static readonly Regex PostAddress = new Regex(

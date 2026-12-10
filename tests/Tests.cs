@@ -213,9 +213,17 @@ static partial class Tests
             ExpiresAt = "2026-12-09T13:00:00Z", Voted = true, VotesCount = 1, OwnVotes = new System.Collections.Generic.List<int> { 1 },
             Options = new System.Collections.Generic.List<PollOption> { new PollOption { Title = "Cats", VotesCount = 0 }, new PollOption { Title = "Dogs", VotesCount = 1 } }
         };
-        Equal("Poll: Cats 0 percent, Dogs 100 percent (your vote). 1 vote, closes in 1 hour.", PostText.PollLine(vote, now), "poll results");
+        Equal("Poll: Cats: 0 votes, 0 percent; Dogs: 1 vote, 100 percent (your vote). 1 vote, closes in 1 hour.", PostText.PollLine(vote, now), "poll results");
+        Equal("Which pet?\n\nCats: 0 votes, 0 percent\nDogs: 1 vote, 100 percent (your vote)\n\n1 vote, closes in 1 hour.",
+            PostText.PollResults(new Status { Content = "<p>Which pet?</p>" }, vote, now), "results window: question, one answer per line, totals");
+        var many = new Poll
+        {
+            Expired = true, Multiple = true, VotesCount = 31, VotersCount = 20,
+            Options = new System.Collections.Generic.List<PollOption> { new PollOption { Title = "Walks", VotesCount = 18 }, new PollOption { Title = "Naps", VotesCount = 13 } }
+        };
+        Equal("Poll: Walks: 18 votes, 90 percent; Naps: 13 votes, 65 percent. 31 votes from 20 people, closed.", PostText.PollLine(many, now), "pick-any poll: votes and people");
         vote.Voted = false; vote.OwnVotes = null; vote.VotesCount = 2;
-        Equal("Poll: Cats, Dogs. 2 votes, closes in 1 hour.", PostText.PollLine(vote, now), "results hidden until you vote");
+        Equal("Poll: Cats; Dogs. 2 votes, closes in 1 hour.", PostText.PollLine(vote, now), "results hidden until you vote");
         Check(Mastodon.AtLeast("4.5.1+glitch", 4, 5), "4.5.1 supports quotes");
         Check(Mastodon.AtLeast("5.0.0", 4, 5), "5.0 supports quotes");
         Check(!Mastodon.AtLeast("4.4.9", 4, 5), "4.4 doesn't");

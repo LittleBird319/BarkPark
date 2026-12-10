@@ -90,7 +90,7 @@ namespace BarkPark
                 bool mine = _me != null && post.Account != null && post.Account.Id == _me.Id;
                 if (mine || poll.Expired || poll.Voted == true)
                 {
-                    MessageBox.Show(this, PostText.PollLines(poll, DateTime.UtcNow).Replace("\n", "\r\n"), S.ResultsTitle);
+                    TextViewDialog.View(this, S.ResultsTitle, PostText.PollResults(post, poll, DateTime.UtcNow));
                     return;
                 }
                 var question = PostText.OneLine(PostText.FromHtml(post.Content));
