@@ -16,6 +16,19 @@ namespace BarkPark
         public const string Welcome = "Welcome to Bark Park. You're not signed in. Press Control+N to sign in to Mastodon.";
         public const string PostText = "Full post";
         public const string BufferList = "Buffers";
+        public const string TgBufferList = "Telegram buffers";
+        public const string TgSearchTitle = "Search Telegram";
+        public const string TgSearchAll = "Messages in all chats";
+        public static string TgSearchIn(string chat) { return "Messages in " + chat; }
+        public const string TgSearchPeople = "People and groups, by name or @username";
+        public static string TgSearchBuffer(string words, string chat) { return "Telegram search: " + words + (chat == null ? "" : ", in " + chat); }
+        public static string TgFindBuffer(string words) { return "Telegram people and groups: " + words; }
+        public const string TgSearching = "Searching.";
+        public const string TgFoundNothing = "Nothing found.";
+        public const string TgNotJoined = "public, not joined";
+        public static string TgJoinQuestion(string group) { return "Join " + group + "? Then you can read and write in it."; }
+        public static string TgJoined(string group) { return "Joined " + group + "."; }
+        public const string TgGoBackFirst = "You're in Telegram. Press Control+Shift+T to go back to Mastodon first.";
 
         public const string MenuAccount = "&Account";
         public const string MenuSignIn = "Sign &in...";
@@ -479,7 +492,8 @@ namespace BarkPark
             "Control+N: sign in\r\n" +
             "\r\n" +
             "Telegram\r\n" +
-            "Control+Shift+T: your chats; press it again to go back to Mastodon\r\n" +
+            "Control+Shift+T: your chats; press it again to go back to Mastodon. Telegram and Mastodon each have their own buffers, and this is the way between them\r\n" +
+            "Control+F, in Telegram: search messages in all chats or this one, or find people and groups. Enter on a result opens the chat\r\n" +
             "Enter: open the selected chat\r\n" +
             "Control+P: write a message to the chat\r\n" +
             "Control+R: reply to the selected message\r\n" +

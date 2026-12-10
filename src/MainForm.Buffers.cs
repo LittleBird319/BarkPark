@@ -147,14 +147,30 @@ namespace BarkPark
         /// Makes the buffer list match, touching only what changed. Emptying and refilling it made the screen
         /// reader announce the last buffer every time you switched.
         /// </summary>
+        /// <summary>
+        /// The buffers on the side you're on: Mastodon's, or Telegram's. The two are kept apart; Control+Shift+T
+        /// is the only way across. Left and Right, the buffer list and moving buffers all stay on this side.
+        /// </summary>
+        List<Timeline> Side
+        {
+            get
+            {
+                bool tg = IsTelegram(_current);
+                return _buffers.Where(b => IsTelegram(b) == tg).ToList();
+            }
+        }
+
         void FillBufferList()
         {
             _showing = true;
             _bufferList.BeginUpdate();
             var rows = _bufferList.Items;
-            for (int i = 0; i < _buffers.Count; i++)
+            var side = Side;
+            // So a screen reader says which side's list this is.
+            _bufferList.AccessibleName = IsTelegram(_current) ? S.TgBufferList : S.BufferList;
+            for (int i = 0; i < side.Count; i++)
             {
-                var title = _buffers[i].Title;
+                var title = side[i].Title;
                 if (i >= rows.Count) rows.Add(title);
                 else if ((string)rows[i] != title)
                 {
@@ -162,8 +178,8 @@ namespace BarkPark
                     else rows[i] = title;
                 }
             }
-            while (rows.Count > _buffers.Count) rows.RemoveAt(rows.Count - 1);
-            int at = _buffers.IndexOf(_current);
+            while (rows.Count > side.Count) rows.RemoveAt(rows.Count - 1);
+            int at = side.IndexOf(_current);
             if (_bufferList.SelectedIndex != at) _bufferList.SelectedIndex = at;
             _bufferList.EndUpdate();
             _showing = false;
@@ -173,7 +189,7 @@ namespace BarkPark
         {
             if (_current != null) _current.Place = _list.SelectedItem as Item;
             _current = b;
-            if (!IsTelegram(b)) _lastMastodon = b;
+            if (IsTelegram(b)) _lastTelegram = b; else _lastMastodon = b;
             FillBufferList();
             ShowList(false);
             if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));
@@ -184,9 +200,10 @@ namespace BarkPark
 
         void Step(int by)
         {
-            if (_buffers.Count == 0) return;
-            int i = (_buffers.IndexOf(_current) + by + _buffers.Count) % _buffers.Count;
-            Switch(_buffers[i], true);
+            var side = Side;
+            if (side.Count == 0) return;
+            int i = (side.IndexOf(_current) + by + side.Count) % side.Count;
+            Switch(side[i], true);
         }
 
         /// <summary>
@@ -281,6 +298,7 @@ namespace BarkPark
         {
             var item = _list.SelectedItem as Item;
             if (item == null) { Speech.Say(_signIn == null && !IsTelegram(_current) ? S.NotSignedIn : S.NothingHere); return; }
+            if (IsTgSearch(_current)) { OpenTgResult(item); return; }
             if (item.Chat != null) { OpenChat(item.Chat); return; }
             if (item.Tag != null) { OpenTag(item.Tag.Name); return; }
             _full.Focus();
@@ -301,13 +319,26 @@ namespace BarkPark
 
         void RememberBuffers()
         {
-            _settings.Buffers = _buffers.Where(b => b.Kind != "thread" && b.Kind != "search")
+            // Conversations and searches are for now; they aren't brought back next time.
+            _settings.Buffers = _buffers.Where(b => b.Kind != "thread" && b.Kind != "search" && !IsTgSearch(b))
                 .Select(b => new BufferName { Key = b.Key, Title = b.RawTitle }).ToList();
             SaveSettings();
         }
 
+        /// <summary>
+        /// Mastodon buffers open only from Mastodon. In Telegram this says to go back first, so you never
+        /// land in Mastodon by surprise. True if you're on the Mastodon side.
+        /// </summary>
+        bool OnMastodon()
+        {
+            if (!IsTelegram(_current)) return true;
+            Speech.Say(S.TgGoBackFirst);
+            return false;
+        }
+
         async void Open(string key, string title)
         {
+            if (!OnMastodon()) return;
             if (_api == null) { Speech.Say(S.NotSignedIn); return; }
             var b = _buffers.FirstOrDefault(x => x.Key == key);
             if (b == null)
@@ -326,12 +357,19 @@ namespace BarkPark
         {
             if (_current == null) return;
             if (_current.Kind == "home") { Speech.Say(S.CannotDismissHome); return; }
-            if (_buffers.Count == 1) { Speech.Say(S.CannotDismissOnly); return; }
+            var side = Side;
             var gone = _current;
-            int i = _buffers.IndexOf(gone);
+            int i = side.IndexOf(gone);
+            side.Remove(gone);
+            Timeline next;
+            if (side.Count > 0) next = side[Math.Min(i, side.Count - 1)];
+            // The last Telegram buffer gone: back to Mastodon, the only time you cross without Control+Shift+T.
+            else if (IsTelegram(gone)) next = _buffers.Contains(_lastMastodon) ? _lastMastodon : _buffers.FirstOrDefault(x => !IsTelegram(x));
+            else next = null;
+            if (next == null) { Speech.Say(S.CannotDismissOnly); return; }
             _buffers.Remove(gone);
             _current = null;
-            Switch(_buffers[Math.Min(i, _buffers.Count - 1)], false);
+            Switch(next, false);
             RememberBuffers();
             Sounds.Play("dismiss");
             Speech.Say(S.Dismissed(gone.Title) + " " + S.SwitchedTo(_current.Title, _list.Items.Count));
@@ -341,17 +379,21 @@ namespace BarkPark
         void MoveBuffer(int by)
         {
             if (_current == null) return;
-            int i = _buffers.IndexOf(_current), j = i + by;
-            if (j < 0 || j >= _buffers.Count) { Speech.Say(by < 0 ? S.AlreadyFirst : S.AlreadyLast); return; }
-            _buffers.RemoveAt(i);
-            _buffers.Insert(j, _current);
+            // Moves within this side: it swaps places with its neighbour on this side, wherever that is in the whole list.
+            var side = Side;
+            int i = side.IndexOf(_current), j = i + by;
+            if (j < 0 || j >= side.Count) { Speech.Say(by < 0 ? S.AlreadyFirst : S.AlreadyLast); return; }
+            var other = side[j];
+            int a = _buffers.IndexOf(_current), b = _buffers.IndexOf(other);
+            _buffers[a] = other;
+            _buffers[b] = _current;
             _showing = true;
             _bufferList.Items.RemoveAt(i);
             _bufferList.Items.Insert(j, _current.Title);
             _bufferList.SelectedIndex = j;
             _showing = false;
             RememberBuffers();
-            Speech.Say(S.Moved(_current.Title, j + 1, _buffers.Count));
+            Speech.Say(S.Moved(_current.Title, j + 1, side.Count));
         }
 
         void ClearBuffer()

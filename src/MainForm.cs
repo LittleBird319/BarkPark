@@ -78,7 +78,8 @@ namespace BarkPark
             _list.DoubleClick += (s, e) => ReadSelected();
             _bufferList.SelectedIndexChanged += (s, e) =>
             {
-                if (!_showing && _bufferList.SelectedIndex >= 0) Switch(_buffers[_bufferList.SelectedIndex], false);
+                var side = Side;
+                if (!_showing && _bufferList.SelectedIndex >= 0 && _bufferList.SelectedIndex < side.Count) Switch(side[_bufferList.SelectedIndex], false);
             };
             _timer.Tick += async (s, e) => await CheckForNew();
             Shown += Start;

@@ -14,6 +14,9 @@ namespace BarkPark
         public bool IsGroup, Muted;
         public int Unread;
         public TgMessage Last;
+        /// <summary>For search results: their @username, and whether it's a public group you haven't joined.</summary>
+        public string Username;
+        public bool CanJoin;
     }
 
     public class TgMessage
@@ -36,6 +39,8 @@ namespace BarkPark
         public DateTime Date;
         /// <summary>When a disappearing message has to go.</summary>
         public DateTime? Expires;
+        /// <summary>Says which chat it's in, for search results from all chats.</summary>
+        public bool ShowChat;
     }
 
     /// <summary>A person: a contact, a group member or someone you blocked.</summary>
@@ -94,9 +99,19 @@ namespace BarkPark
             return PostText.When(m.Date.ToUniversalTime().ToString("o"), nowUtc, style);
         }
 
+        /// <summary>
+        /// For search results from all chats: the chat's name first, unless the sender's name already says it
+        /// (someone else writing to you in a one-to-one chat).
+        /// </summary>
+        static string Where(TgMessage m)
+        {
+            if (!m.ShowChat || m.ChatKey == null || (!m.Mine && m.ChatKey.StartsWith("u"))) return "";
+            return Name(m.ChatTitle) + ". ";
+        }
+
         public static string Line(TgMessage m, DateTime nowUtc, TimeStyle style)
         {
-            return (m.Mine ? S.TgYou : Name(m.Sender)) + ": " + Body(m) + (m.Pinned ? ", " + S.TgPinned : "") + ", " + When(m, nowUtc, style);
+            return Where(m) + (m.Mine ? S.TgYou : Name(m.Sender)) + ": " + Body(m) + (m.Pinned ? ", " + S.TgPinned : "") + ", " + When(m, nowUtc, style);
         }
 
         public static string Full(TgMessage m, DateTime nowUtc, TimeStyle style)
@@ -104,14 +119,16 @@ namespace BarkPark
             var text = Emoji.Clean(m.Text);
             if (text.Length == 0 && !string.IsNullOrEmpty(m.Text)) text = S.OnlyEmojis;
             var words = m.Media == null ? text : Emoji.Clean(m.Media) + (text.Length == 0 ? "" : "\n" + text);
-            var head = (m.Mine ? S.TgYou : Name(m.Sender)) + (m.Pinned ? ", " + S.TgPinned : "");
+            var head = Where(m) + (m.Mine ? S.TgYou : Name(m.Sender)) + (m.Pinned ? ", " + S.TgPinned : "");
             return (head + "\n" + words + "\n" + When(m, nowUtc, style)).Replace("\r\n", "\n").Replace("\n", "\r\n");
         }
 
         public static string Line(TgChat c, DateTime nowUtc, TimeStyle style)
         {
             var line = Name(c.Title);
+            if (!string.IsNullOrEmpty(c.Username)) line += ", @" + c.Username;
             if (c.IsGroup) line += ", " + S.TgGroup;
+            if (c.CanJoin) line += ", " + S.TgNotJoined;
             if (c.Unread > 0) line += ", " + S.Count(c.Unread, "unread message", "unread messages");
             if (c.Muted) line += ", " + S.TgMuted;
             if (c.Last != null)

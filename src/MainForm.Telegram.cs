@@ -15,7 +15,7 @@ namespace BarkPark
         readonly Timer _tgTimer = new Timer { Interval = 5000 };
         bool _tgWatching, _tgResuming;
 
-        static bool IsTelegram(Timeline b) { return b != null && (b.Kind == "telegram" || b.Kind == "tg"); }
+        static bool IsTelegram(Timeline b) { return b != null && (b.Kind == "telegram" || b.Kind == "tg" || IsTgSearch(b)); }
 
         /// <summary>A saved Telegram sign-in puts the chat list among the buffers.</summary>
         void AddTelegramBuffer()
@@ -158,10 +158,13 @@ namespace BarkPark
 
         // ---- opening and fetching ----
 
-        // Where Control+Shift+T takes you back to.
-        Timeline _lastMastodon;
+        // Where Control+Shift+T takes you back to, on each side.
+        Timeline _lastMastodon, _lastTelegram;
 
-        /// <summary>To the Telegram chats, or from anywhere in Telegram back to the Mastodon buffer you came from.</summary>
+        /// <summary>
+        /// The only way between the two sides: to Telegram, where you last were in it (the chats list the first time),
+        /// or from anywhere in Telegram back to the Mastodon buffer you came from.
+        /// </summary>
         async void OpenChats()
         {
             if (IsTelegram(_current))
@@ -176,7 +179,7 @@ namespace BarkPark
             }
             if (Storage.LoadTelegram() == null) { Speech.Say(S.TgNotSignedIn); return; }
             AddTelegramBuffer();
-            var b = _buffers.First(x => x.Key == "telegram");
+            var b = _buffers.Contains(_lastTelegram) ? _lastTelegram : _buffers.First(x => x.Key == "telegram");
             Switch(b, true);
             _list.Focus();
             if (!b.Loaded) await FetchTelegram(b, false);
@@ -200,6 +203,7 @@ namespace BarkPark
 
         async Task<List<Item>> FetchTelegram(Timeline b, bool quiet)
         {
+            if (IsTgSearch(b)) return await FetchTgSearch(b, quiet);
             var nothing = new List<Item>();
             var tg = _tg;
             if (tg == null) { if (!quiet) Speech.Say(Storage.LoadTelegram() == null ? S.TgNotSignedIn : S.TgNotConnected); return nothing; }
@@ -266,7 +270,7 @@ namespace BarkPark
         {
             var tg = _tg;
             if (tg == null) { Speech.Say(S.TgNotConnected); return; }
-            if (b.Kind == "telegram") { Speech.Say(S.NoOlder); return; }
+            if (b.Kind == "telegram" || IsTgSearch(b)) { Speech.Say(S.NoOlder); return; }
             if (!b.Loaded || b.All.Count == 0) { await FetchTelegram(b, false); return; }
             if (b.Busy) { Speech.Say(S.Busy); return; }
             b.Busy = true;
@@ -382,9 +386,9 @@ namespace BarkPark
             var tg = _tg;
             if (tg == null) { Speech.Say(Storage.LoadTelegram() == null ? S.TgNotSignedIn : S.TgNotConnected); return; }
             var item = _list.SelectedItem as Item;
-            string key = _current != null && _current.Kind == "tg" ? _current.Argument : item != null && item.Chat != null ? item.Chat.Key : null;
-            TgChat chat;
-            if (key == null || !_tgChats.TryGetValue(key, out chat)) { Speech.Say(S.TgPickChat); return; }
+            var chat = HereChat();
+            if (chat == null) { Speech.Say(S.TgPickChat); return; }
+            var key = chat.Key;
             var to = replying && item != null ? item.Message : null;
             var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : TgText.Name(to.Sender)) : S.TgWriteTitle(TgText.Name(chat.Title));
             using (var d = new TgMessageDialog(title, async words =>

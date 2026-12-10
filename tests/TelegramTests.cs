@@ -65,6 +65,26 @@ static partial class Tests
         chat.Unread = 2;
         Check(TgText.Line(chat, now, TimeStyle.Ago).Contains("2 unread messages"), "two unread");
 
+        // Search results from all chats say which chat, unless the sender's name already does.
+        var found = new TgMessage { ChatKey = "c9", ChatTitle = "Dog club", Sender = "Sam", Text = "Wordle 3/6", Date = now.AddMinutes(-1), ShowChat = true };
+        Equal("Dog club. Sam: Wordle 3/6, 1 minute ago", TgText.Line(found, now, TimeStyle.Ago), "search result in a group");
+        found.ChatKey = "u7"; found.ChatTitle = "Sam";
+        Equal("Sam: Wordle 3/6, 1 minute ago", TgText.Line(found, now, TimeStyle.Ago), "search result from someone, in your chat with them");
+        found.Mine = true;
+        Equal("Sam. You: Wordle 3/6, 1 minute ago", TgText.Line(found, now, TimeStyle.Ago), "your own message found, says the chat");
+        found.ShowChat = false;
+        Equal("You: Wordle 3/6, 1 minute ago", TgText.Line(found, now, TimeStyle.Ago), "inside a chat, no chat name");
+
+        // Finding people and groups: channels, you, and deleted accounts are left out; public groups can be joined.
+        sam.username = "samlee";
+        Equal("Sam Lee, @samlee", TgText.Line(TelegramMap.Found(sam, "u7", 1), now, TimeStyle.Ago), "found person");
+        Check(TelegramMap.Found(news, "s11", 1) == null, "channels aren't offered");
+        Check(TelegramMap.Found(sam, "u7", 7) == null, "you aren't offered");
+        Check(TelegramMap.Found(new User { id = 8, flags = User.Flags.deleted }, "u8", 1) == null, "deleted accounts aren't offered");
+        var open = new Channel { id = 13, title = "Wordle fans", username = "wordlefans", flags = Channel.Flags.megagroup | Channel.Flags.left };
+        Equal("Wordle fans, @wordlefans, group, public, not joined", TgText.Line(TelegramMap.Found(open, "s13", 1), now, TimeStyle.Ago), "public group to join");
+        Check(!TelegramMap.Found(big, "s12", 1).CanJoin, "a group you're in needs no joining");
+
         var buffer = new Timeline("tg:u7", "Sam");
         Func<int, Item> row = id => Item.Of(new TgMessage { Id = id });
         buffer.AddMessages(new[] { row(3), row(2) });

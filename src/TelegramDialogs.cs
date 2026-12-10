@@ -24,6 +24,35 @@ namespace BarkPark
         }
     }
 
+    /// <summary>Control+F in Telegram: the words, and where to look.</summary>
+    class TgSearchDialog : Dialog
+    {
+        public enum Where { AllChats, ThisChat, People }
+
+        readonly TextBox _words = new TextBox();
+        readonly ComboBox _kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly Where[] _kinds;
+
+        public string Words { get { return _words.Text.Trim(); } }
+        public Where Kind { get { return _kinds[_kind.SelectedIndex]; } }
+
+        /// <param name="chat">The chat you're in or have selected, offered as a place to search; null for none.</param>
+        /// <param name="inChat">True when you're in that chat, so searching it is the likely wish.</param>
+        public TgSearchDialog(string chat, bool inChat) : base(S.TgSearchTitle, 440, 180)
+        {
+            Add(_words, S.SearchLabel);
+            _kinds = chat == null ? new[] { Where.AllChats, Where.People } : new[] { Where.AllChats, Where.ThisChat, Where.People };
+            foreach (var k in _kinds)
+                _kind.Items.Add(k == Where.AllChats ? S.TgSearchAll : k == Where.ThisChat ? S.TgSearchIn(chat) : S.TgSearchPeople);
+            _kind.SelectedIndex = chat != null && inChat ? 1 : 0;
+            Add(_kind, S.SearchKindLabel);
+            var ok = Button("OK", null, DialogResult.OK);
+            var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
+            Buttons(ok, cancel);
+            AcceptButton = ok; CancelButton = cancel;
+        }
+    }
+
     class TgSignInDialog : Dialog
     {
         readonly TextBox _id = new TextBox(), _hash = new TextBox { UseSystemPasswordChar = true }, _phone = new TextBox();

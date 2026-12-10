@@ -55,7 +55,7 @@ namespace BarkPark
         /// <summary>Filters never hide your own posts, what you saved, or a conversation you asked to see.</summary>
         public bool Filtered
         {
-            get { return Kind != "telegram" && Kind != "tg" && Kind != "sent" && Kind != "favorites" && Kind != "bookmarks" && Kind != "thread" && Kind != "following" && Kind != "followers"; }
+            get { return Kind != "telegram" && Kind != "tg" && Kind != "tgsearch" && Kind != "tgfind" && Kind != "sent" && Kind != "favorites" && Kind != "bookmarks" && Kind != "thread" && Kind != "following" && Kind != "followers"; }
         }
 
         public bool HidesBoosts { get { return IsStream && Kind != "mentions" && Kind != "notifications"; } }

@@ -13,7 +13,6 @@ namespace BarkPark
     {
         bool _tgActing;
 
-        /// <summary>The sound for what a message carries, or null.</summary>
         /// <summary>The sound for landing on a Telegram message: one for voice messages, one for any other media. Null for plain text.</summary>
         static string MessageSound(TgMessage m)
         {
@@ -37,9 +36,20 @@ namespace BarkPark
         TgChat HereChat()
         {
             var item = Selected;
-            string key = _current != null && _current.Kind == "tg" ? _current.Argument : item != null && item.Chat != null ? item.Chat.Key : null;
+            var key = TgChatKeyHere(item);
             TgChat chat;
-            return key != null && _tgChats.TryGetValue(key, out chat) ? chat : null;
+            if (key != null && _tgChats.TryGetValue(key, out chat)) return chat;
+            // A person or group found by searching, not in your chats yet.
+            return item != null && item.Chat != null && item.Chat.Key == key ? item.Chat : null;
+        }
+
+        /// <summary>The chat you're in; or the chat of the selected row in the chat list or search results.</summary>
+        string TgChatKeyHere(Item item)
+        {
+            if (_current != null && _current.Kind == "tg") return _current.Argument;
+            if (item == null) return null;
+            if (item.Chat != null) return item.Chat.Key;
+            return IsTgSearch(_current) && item.Message != null ? item.Message.ChatKey : null;
         }
 
         async Task TgDo(Func<Task> act)
@@ -171,22 +181,7 @@ namespace BarkPark
             var now = DateTime.UtcNow;
             int at = Ask.Choose(this, S.TgPinnedTitle, pinned.Select(m => TgText.Line(m, now, (TimeStyle)_settings.Times)).ToList());
             if (at < 0) return;
-            var wanted = pinned[at];
-            OpenChat(chat);
-            var buffer = _buffers.First(b => b.Key == "tg:" + chat.Key);
-            // Opening a chat for the first time fetches it: wait for that.
-            for (int i = 0; i < 100 && buffer.Busy; i++) await Task.Delay(100);
-            await TgDo(async () => await OlderUntil(tg, buffer, wanted.Id));
-            if (buffer != _current) return;
-            var row = buffer.All.FirstOrDefault(i => i.Message.Id == wanted.Id);
-            if (row == null || !View(buffer).Contains(row))
-            {
-                MessageBox.Show(this, S.TgPinTooOld + "\r\n\r\n" + TgText.Full(wanted, now, (TimeStyle)_settings.Times), S.AppName);
-                return;
-            }
-            buffer.Place = row;
-            ShowList(false);
-            _list.Focus();
+            GoToMessage(tg, chat, pinned[at]);
         }
 
         /// <summary>Gets older messages, a few pages at most, until this one is there.</summary>

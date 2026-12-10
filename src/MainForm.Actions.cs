@@ -521,7 +521,7 @@ namespace BarkPark
 
         void Hashtags()
         {
-            if (!Ready()) return;
+            if (!OnMastodon() || !Ready()) return;
             var item = Selected;
             var tags = new List<string>();
             if (item != null && item.Tag != null) tags.Add(item.Tag.Name);
@@ -556,7 +556,7 @@ namespace BarkPark
 
         async void FollowedTags()
         {
-            if (!Ready()) return;
+            if (!OnMastodon() || !Ready()) return;
             try
             {
                 var tags = await _api.Get<List<Tag>>("/api/v1/followed_tags?limit=200");
@@ -569,7 +569,7 @@ namespace BarkPark
 
         async void Lists()
         {
-            if (!Ready()) return;
+            if (!OnMastodon() || !Ready()) return;
             try
             {
                 var lists = await _api.Get<List<UserList>>("/api/v1/lists");
@@ -633,6 +633,7 @@ namespace BarkPark
 
         void Search()
         {
+            if (IsTelegram(_current)) { TgSearch(); return; }
             if (!Ready()) return;
             using (var d = new SearchDialog())
                 if (d.ShowDialog(this) == DialogResult.OK && d.Words.Length > 0)

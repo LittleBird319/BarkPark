@@ -7,6 +7,12 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.4
+
+- Fixed: Telegram and Mastodon are kept apart. In Telegram, Left and Right, the buffer list (now called "Telegram buffers") and moving buffers only show Telegram; in Mastodon, only Mastodon. Ctrl+Shift+T is the way across, and it remembers where you were on each side.
+- In Telegram, keys that open Mastodon buffers (Ctrl+1 to 9, hashtags, lists) say to press Ctrl+Shift+T first instead of jumping across.
+- Telegram search: Ctrl+F in Telegram searches messages in all your chats or in the chat you're in, or finds people and groups by name or @username. Results open in their own Telegram buffer; Enter opens the chat, right at the message. Ctrl+P and Ctrl+R work on results too. Public groups you find can be joined. Channels aren't shown, as elsewhere in Bark Park.
+
 ## Version 3.3
 
 - Telegram has its own dog sounds, so you can tell it from Mastodon by ear: a tiny yip for a private chat, two dogs for a group, a big woof when someone mentions or replies to you in a group, and panting when your message is sent.

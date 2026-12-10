@@ -13,7 +13,7 @@ namespace BarkPark
     {
         async void ManageLists()
         {
-            if (!Ready()) return;
+            if (!OnMastodon() || !Ready()) return;
             var api = _api;
             try
             {

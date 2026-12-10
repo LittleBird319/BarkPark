@@ -42,6 +42,28 @@ namespace BarkPark
             return channel == null || (!channel.IsChannel && !channel.flags.HasFlag(Channel.Flags.left));
         }
 
+        /// <summary>
+        /// A person or group found by searching, as a chat you can open. Null for what Bark Park can't show:
+        /// you, deleted accounts, channels, and groups that are closed or gone.
+        /// </summary>
+        public static TgChat Found(IPeerInfo who, string key, long myId)
+        {
+            if (who == null || key == null) return null;
+            var u = who as User;
+            if (u != null)
+            {
+                if (u.ID == myId || u.flags.HasFlag(User.Flags.deleted)) return null;
+                return new TgChat { Key = key, Title = NameOf(u), Username = u.username };
+            }
+            var group = who as Chat;
+            if (group != null)
+                return group.flags.HasFlag(Chat.Flags.deactivated) || group.flags.HasFlag(Chat.Flags.left) ? null
+                    : new TgChat { Key = key, Title = NameOf(group), IsGroup = true };
+            var big = who as Channel;
+            if (big == null || big.IsChannel) return null;
+            return new TgChat { Key = key, Title = NameOf(big), IsGroup = true, Username = big.username, CanJoin = big.flags.HasFlag(Channel.Flags.left) };
+        }
+
         /// <param name="chat">The person or group the message is in.</param>
         /// <param name="sender">Who wrote it, if Telegram said.</param>
         /// <returns>Null for things that aren't messages, such as "someone joined".</returns>
