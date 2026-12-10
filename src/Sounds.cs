@@ -14,12 +14,15 @@ namespace BarkPark
 {
     static class Sounds
     {
-        public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error", "open", "dismiss", "update", "picture", "audio", "video", "voice" };
+        public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error", "open", "dismiss", "update", "picture", "audio", "video", "voice",
+            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia" };
 
         static readonly string[] Words = { "Bark Park opens", "New posts arrive", "Someone mentions you", "A direct message arrives",
             "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work",
             "You open a new buffer", "You dismiss a buffer", "A conversation or search updates, or you get more yourself",
-            "A picture or file in a post or message", "Audio in a post or message", "A video in a post or message", "A voice message" };
+            "A picture or file in a post", "Audio in a post", "A video in a post", "Telegram: you arrow onto a voice message",
+            "Telegram: a message in a private chat", "Telegram: a message in a group", "Telegram: someone mentions or replies to you in a group",
+            "Telegram: your message is sent", "Telegram: you arrow onto a message with a picture, audio, video or file" };
 
         // The first that exists is used: a dog-park choice if you have it, otherwise one Windows comes with.
         static readonly string[][] Suggested =
@@ -39,10 +42,17 @@ namespace BarkPark
             new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" },
             new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" },
             new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" },
-            new[] { "Speech On.wav", "Speech On.wav" }
+            new[] { "Speech On.wav", "Speech On.wav" },
+            // Telegram has its own dogs, so it never sounds like Mastodon. These fall back to Windows sounds only if missing.
+            new[] { "Windows Message Nudge.wav", "Windows Message Nudge.wav" },
+            new[] { "Windows Notify Messaging.wav", "Windows Notify Messaging.wav" },
+            new[] { "Windows Notify Messaging.wav", "Windows Notify Messaging.wav" },
+            new[] { "Windows Notify Calendar.wav", "Windows Notify Calendar.wav" },
+            new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" }
         };
 
-        static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update", "sent", "notification", "picture", "audio", "video", "voice" };
+        static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update", "sent", "notification", "picture", "audio", "video", "voice",
+            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia" };
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park", "Sounds"); } }
 

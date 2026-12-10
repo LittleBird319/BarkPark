@@ -7,6 +7,12 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.3
+
+- Telegram has its own dog sounds, so you can tell it from Mastodon by ear: a tiny yip for a private chat, two dogs for a group, a big woof when someone mentions or replies to you in a group, and panting when your message is sent.
+- Arrowing onto a Telegram voice message, or a message with a picture, audio, video or file, plays its own Telegram sound.
+- Every Telegram sound can be changed or turned off in "Choose sounds".
+
 ## Version 3.2
 
 - Poll results (Ctrl+V on a poll that's closed, yours, or that you've voted in) open in a read-only text box you can arrow through line by line, instead of a message box: the question, then each answer on its own line, then the totals. Escape closes it.

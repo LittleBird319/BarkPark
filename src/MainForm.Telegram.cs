@@ -319,7 +319,8 @@ namespace BarkPark
                 if (list == _current) Redraw();
             }
             if (m.Mine || (chat.Muted && !m.MentionsMe)) return;
-            Sounds.Play(m.MentionsMe && chat.IsGroup ? "mention" : MessageSound(m) ?? "message");
+            // Which chat it came from is said by the sound; media has its own sound when you arrow onto it.
+            Sounds.Play(ArrivalSound(m, chat));
             // Voice messages are announced, never played.
             if (AutoReads(buffer) || AutoReads(list))
                 Speech.Say((chat.IsGroup ? TgText.Name(chat.Title) + ". " : "") + TgText.Name(m.Sender) + ": " + TgText.Body(m));
@@ -392,7 +393,7 @@ namespace BarkPark
                 Arrived(sent);
             }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }))
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-            Sounds.Play("sent");
+            Sounds.Play("tgsent");
             Speech.Say(S.TgSent);
         }
     }

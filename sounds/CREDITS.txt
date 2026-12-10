@@ -27,4 +27,11 @@ https://freesound.org/people/Breviceps/sounds/468443/
 video.wav is "Clapperboard" (sound 1011) from BigSoundBank.com by Joseph Sardin, cut to the first clap, free to use (CC0).
 https://bigsoundbank.com/sound-1011-clapperboard.html
 
-voice.wav    - two quick yips, made from one bark of startup.wav (Medium Dog Barks, R29-50), played a little faster
+Telegram sounds, short cuts from https://archive.org/details/Red_Library_Animals_Dogs (CC0 1.0):
+
+tgmessage.wav - Tiny Dog Barks (R29-57), one yip
+tggroup.wav   - Two Dogs Bark in Room (R29-55)
+tgmention.wav - Large Dog Barks Outdoors (R29-56)
+tgsent.wav    - Fast Dog Panting (R24-17)
+voice.wav     - Low Bark and Whine (R01-16)
+tgmedia.wav   - Low Bark and Whine (R01-16), a different moment

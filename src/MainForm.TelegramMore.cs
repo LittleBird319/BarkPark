@@ -14,9 +14,17 @@ namespace BarkPark
         bool _tgActing;
 
         /// <summary>The sound for what a message carries, or null.</summary>
+        /// <summary>The sound for landing on a Telegram message: one for voice messages, one for any other media. Null for plain text.</summary>
         static string MessageSound(TgMessage m)
         {
-            return m.Kind == null ? null : m.Kind == "file" ? "picture" : m.Kind;
+            return m.Kind == null ? null : m.Kind == "voice" ? "voice" : "tgmedia";
+        }
+
+        /// <summary>The sound for a Telegram message arriving: private chat, group, or you're mentioned in a group.</summary>
+        static string ArrivalSound(TgMessage m, TgChat chat)
+        {
+            if (!chat.IsGroup) return "tgmessage";
+            return m.MentionsMe ? "tgmention" : "tggroup";
         }
 
         TelegramService Connected()
@@ -214,7 +222,7 @@ namespace BarkPark
                 _tgChats[chat.Key] = chat;
                 var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
                 if (list != null) list.MoveChatToTop(chat);
-                Sounds.Play("sent");
+                Sounds.Play("tgsent");
                 var words = S.TgGroupMade(TgText.Name(name));
                 // A box, so it isn't talked over while the new group opens.
                 if (made.Item2.Count > 0) MessageBox.Show(this, S.TgNotAdded(string.Join(", ", made.Item2.Select(TgText.Name))), S.AppName);
