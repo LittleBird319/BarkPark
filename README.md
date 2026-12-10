@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.7
+
+- Fixed: moving between buffers with Left and Right said the buffer you were leaving before the one you moved to, in Mastodon and Telegram. Now you only hear where you are.
+
 ## Version 3.6
 
 - Telegram: send pictures and files. While writing a message, Attach a file (Alt+A) adds one, and your words go under it; they can be left empty. Pictures go as pictures, anything else as a file, up to 2 GB. Press it again to take the file away.

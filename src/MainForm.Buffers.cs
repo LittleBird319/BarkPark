@@ -215,6 +215,9 @@ namespace BarkPark
             var wanted = _current == null ? new List<Item>() : View(_current);
             var selected = keep ? _list.SelectedItem as Item : (_current == null ? null : _current.Place);
             int top = _list.TopIndex;
+            // Named first: the screen reader reads the list's name as its rows change, and it has to be the new buffer's.
+            _listLabel.Text = _current == null ? "" : _current.Title;
+            if (_list.AccessibleName != _listLabel.Text) _list.AccessibleName = _listLabel.Text;
             _showing = true;
             _list.BeginUpdate();
             if (!keep) _list.Items.Clear();
@@ -237,8 +240,6 @@ namespace BarkPark
             }
             _list.EndUpdate();
             _showing = false;
-            _listLabel.Text = _current == null ? "" : _current.Title;
-            _list.AccessibleName = _listLabel.Text;
             ShowSelected();
         }
 
