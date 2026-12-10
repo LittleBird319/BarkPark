@@ -218,6 +218,7 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuTgBlock, TgToggleBlock, Keys.None, "Ctrl+Shift+B"),
                 Item_(S.MenuTgBlocked, TgBlockedList, Keys.None, "Ctrl+Shift+U"),
+                Item_(S.MenuTgDeleteChat, TgDeleteChat, Keys.None, "Delete"),
                 Item_(S.MenuTgSignOut, TgSignOut));
 
             var help = Menu_(S.MenuHelp,

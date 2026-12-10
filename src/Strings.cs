@@ -506,6 +506,7 @@ namespace BarkPark
             "Control+Shift+G: group members and settings\r\n" +
             "Control+Shift+B: block this person and delete the chat, or unblock\r\n" +
             "Control+Shift+U: people you've blocked\r\n" +
+            "Delete: delete your chat with this person (without blocking), or leave this group. It asks first\r\n" +
             "F1: this list of keys\r\n" +
             "\r\n" +
             "Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.\r\n";
@@ -548,6 +549,18 @@ namespace BarkPark
         public const string MenuTgGroup = "Group &members and settings...";
         public const string MenuTgBlock = "&Block or unblock this person...";
         public const string MenuTgBlocked = "Bloc&ked people...";
+        public const string MenuTgDeleteChat = "Dele&te chat or leave group...";
+        public static string TgDeleteChatQuestion(string who)
+        {
+            return "Delete your chat with " + who + "?\r\n\r\nYour copy of the messages is deleted and can't be brought back. " + who + " keeps theirs. They aren't blocked.";
+        }
+        public static string TgLeaveDeleteQuestion(string group)
+        {
+            return "Leave the group " + group + " and delete it from your chats?\r\n\r\nTo come back, someone in the group has to add you again, unless it's public.";
+        }
+        public static string TgChatDeleted(string who) { return "Chat with " + who + " deleted."; }
+        public const string TgKeepSaved = "Saved Messages is your own notes, so Bark Park doesn't delete it.";
+        public const string TgNotInChat = "You aren't in this group, so there's nothing to delete.";
         public const string TgNothingToPlay = "There's nothing here to play or view.";
         public const string TgChooseMessage = "Choose a message first.";
         public static string TgSaveFile(string name, string size) { return "Save the file " + name + ", " + size + ", to your Downloads folder? Only open files from people you trust."; }

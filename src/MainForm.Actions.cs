@@ -163,6 +163,7 @@ namespace BarkPark
 
         async void DeletePost()
         {
+            if (IsTelegram(_current)) { TgDeleteChat(); return; }
             var post = OwnPost();
             if (post == null) return;
             var words = PostText.OneLine(PostText.FromHtml(post.Content));

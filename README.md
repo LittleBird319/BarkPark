@@ -7,6 +7,10 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.5
+
+- Telegram: the Delete key deletes a chat without blocking anyone, from the chats list or inside the chat (also "Delete chat or leave group" in the Telegram menu). For a person, your copy of the chat is deleted and they keep theirs. For a group, you leave it and it goes from your chats. It always asks first, with No chosen, since it can't be undone. Saved Messages is never deleted.
+
 ## Version 3.4
 
 - Fixed: Telegram and Mastodon are kept apart. In Telegram, Left and Right, the buffer list (now called "Telegram buffers") and moving buffers only show Telegram; in Mastodon, only Mastodon. Ctrl+Shift+T is the way across, and it remembers where you were on each side.

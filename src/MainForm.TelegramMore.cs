@@ -325,6 +325,33 @@ namespace BarkPark
             Speech.Say(S.TgBlockedNow(who));
         }
 
+        /// <summary>
+        /// Delete in Telegram: deletes your chat with a person (without blocking), or leaves a group.
+        /// Always asks first, naming the chat, with No as the default, since it can't be undone.
+        /// </summary>
+        async void TgDeleteChat()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var chat = HereChat();
+            if (chat == null) { Speech.Say(S.TgPickChat); return; }
+            var name = TgText.Name(chat.Title);
+            if (tg.IsMe(chat.Key)) { Speech.Say(S.TgKeepSaved); return; }
+            if (chat.CanJoin) { Speech.Say(S.TgNotInChat); return; }
+            if (!Yes(chat.IsGroup ? S.TgLeaveDeleteQuestion(name) : S.TgDeleteChatQuestion(name))) return;
+            bool done = false;
+            await TgDo(async () =>
+            {
+                if (chat.IsGroup) await tg.Leave(chat.Key);
+                else await tg.DeleteChat(chat.Key);
+                done = true;
+            });
+            if (!done || tg != _tg) return;
+            Forget(chat.Key);
+            Sounds.Play("dismiss");
+            Speech.Say(chat.IsGroup ? S.TgLeft(name) : S.TgChatDeleted(name));
+        }
+
         async void TgBlockedList()
         {
             var tg = Connected();
