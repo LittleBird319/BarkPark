@@ -410,24 +410,41 @@ namespace BarkPark
             });
         }
 
-        static bool FiltersPerson(Filter f, string acct)
-        {
-            return f.Type == (int)FilterType.Person && string.Equals(f.Value, acct, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>Filtering is Bark Park's own hiding: the server and the other person aren't told.</summary>
+        /// <summary>
+        /// Asks what to hide: a word or phrase you type, one of the post's hashtags, or a person on the row.
+        /// Choosing something already hidden unhides it. Filtering is Bark Park's own hiding: the server and the other person aren't told.
+        /// </summary>
         void ToggleFilter()
         {
-            ForPerson((api, who) =>
+            if (!Ready() || _personBusy) return;
+            if (_settings.Filters == null) _settings.Filters = new List<Filter>();
+            var choices = Filters.Choices(Selected, _me == null ? null : _me.Acct, _settings.Filters);
+            var rows = new List<string> { S.FilterTypeWord };
+            rows.AddRange(choices.Select(c => c.Row));
+            int which = Ask.Choose(this, S.FilterWhat, rows);
+            if (which < 0) return;
+            Filter filter;
+            string shown;
+            if (which == 0)
             {
-                if (_settings.Filters == null) _settings.Filters = new List<Filter>();
-                bool undo = _settings.Filters.RemoveAll(f => FiltersPerson(f, who.Acct)) > 0;
-                if (!undo) _settings.Filters.Add(new Filter { Type = (int)FilterType.Person, Value = who.Acct });
-                SaveSettings();
-                RedrawInPlace();
-                Speech.Say(undo ? S.Unfiltered(who.Name) : S.FilteredNow(who.Name));
-                return Task.FromResult(0);
-            });
+                var typed = Ask.Words(this, S.FilterWhat, S.FilterWordPrompt);
+                if (typed == null) return;
+                var value = Filters.Tidy(FilterType.Word, typed);
+                if (value.Length == 0) return;
+                filter = new Filter { Type = (int)FilterType.Word, Value = value };
+                shown = "\"" + value + "\"";
+            }
+            else
+            {
+                filter = choices[which - 1].Filter;
+                shown = choices[which - 1].Shown;
+            }
+            bool undo = _settings.Filters.RemoveAll(f => f.Type == filter.Type &&
+                string.Equals(f.Value, filter.Value, StringComparison.OrdinalIgnoreCase)) > 0;
+            if (!undo) _settings.Filters.Add(filter);
+            SaveSettings();
+            RedrawInPlace();
+            Speech.Say(undo ? S.Unfiltered(shown) : S.FilteredNow(shown));
         }
 
         /// <summary>Redraws and stays at the same spot, even if the selected row is now hidden.</summary>
@@ -474,17 +491,19 @@ namespace BarkPark
                 };
                 foreach (var a in blocked) add(S.PersonUnblock, a, "unblock", S.PersonUnblock);
                 foreach (var a in muted) add(S.PersonUnmute, a, "unmute", S.PersonUnmute);
-                var filtered = (_settings.Filters ?? new List<Filter>()).Where(f => f.Type == (int)FilterType.Person).ToList();
+                // Every filter, not only people: a hidden word or hashtag is undone from here too.
+                var filtered = (_settings.Filters ?? new List<Filter>()).ToList();
                 foreach (var f in filtered)
                 {
                     var filter = f;
-                    rows.Add(S.Unfilter + ": @" + filter.Value);
+                    var shown = S.FilterShown(filter);
+                    rows.Add(S.Unfilter + " " + S.FilterKinds[filter.Type].ToLowerInvariant() + ": " + shown);
                     acts.Add(() =>
                     {
                         _settings.Filters.Remove(filter);
                         SaveSettings();
                         RedrawInPlace();
-                        Speech.Say(S.Unfiltered("@" + filter.Value));
+                        Speech.Say(S.Unfiltered(shown));
                         return Task.FromResult(0);
                     });
                 }

@@ -287,10 +287,29 @@ namespace BarkPark
         public const string MenuFollow = "Foll&ow or unfollow";
         public const string MenuBlock = "Bloc&k or unblock";
         public const string MenuMute = "M&ute or unmute";
-        public const string MenuFilterPerson = "F&ilter or unfilter this person";
-        public const string MenuHiddenPeople = "Peop&le I've blocked, muted or filtered...";
-        public const string HiddenPeopleTitle = "Choose someone to unblock, unmute or unfilter";
-        public const string NoHiddenPeople = "You haven't blocked, muted or filtered anyone.";
+        public const string MenuFilterPerson = "F&ilter a word, hashtag or person...";
+        public const string MenuHiddenPeople = "B&locked, muted and filtered...";
+        public const string HiddenPeopleTitle = "Choose something to unblock, unmute or unfilter";
+        public const string NoHiddenPeople = "You haven't blocked, muted or filtered anything.";
+        public const string FilterWhat = "What do you want to filter?";
+        public const string FilterTypeWord = "Type a word or phrase to hide...";
+        public const string FilterWordPrompt = "Hide posts with this &word or phrase:";
+        public static string FilterChoiceRow(FilterType type, string shown, bool hidden)
+        {
+            var kind = type == FilterType.Hashtag ? "hashtag " : type == FilterType.Person ? "person: " : "";
+            return (hidden ? "Unhide " : "Hide ") + kind + shown;
+        }
+        /// <summary>A filter as it's spoken: "#wordle", "@sam@x.org", or the words in quotes.</summary>
+        public static string FilterShown(Filter f)
+        {
+            switch ((FilterType)f.Type)
+            {
+                case FilterType.Hashtag: return "#" + f.Value;
+                case FilterType.Person: return "@" + f.Value;
+                case FilterType.Word: return "\"" + f.Value + "\"";
+                default: return f.Value;
+            }
+        }
         public const string Unfilter = "Unfilter";
         public static string FilteredNow(string who) { return "Filtered: " + who + "."; }
         public static string Unfiltered(string who) { return "Unfiltered: " + who + "."; }
@@ -430,8 +449,8 @@ namespace BarkPark
             "Control+Shift+F: follow or unfollow\r\n" +
             "Control+Shift+B: block or unblock\r\n" +
             "Control+Shift+M: mute or unmute\r\n" +
-            "Control+Shift+H: filter (hide) or unfilter this person\r\n" +
-            "Control+Shift+U: list of people you've blocked, muted or filtered, to undo\r\n" +
+            "Control+Shift+H: filter (hide): asks whether to hide a word, a hashtag or a person; choose it again to unhide\r\n" +
+            "Control+Shift+U: list of people you've blocked or muted and everything you've filtered, to undo\r\n" +
             "Control+T: show the conversation\r\n" +
             "Control+H: hashtags\r\n" +
             "Control+F: search\r\n" +

@@ -106,6 +106,13 @@ static partial class Tests
         var boosted = new Item { Status = new Status { Account = post.Account, Reblog = one.Status } };
         Check(Filters.Hidden(boosted, new Settings { HideBoosts = true }, "x", true), "hide boosts");
         Check(!Filters.Hidden(boosted, new Settings { HideBoosts = true }, "x", false), "boosts kept outside timelines");
+        // The filter key offers the post's hashtags and its people, never you, and says which are already hidden.
+        var offer = Filters.Choices(one, "me@home.example", new List<Filter> { new Filter { Type = (int)FilterType.Hashtag, Value = "DOGS" } });
+        Equal("Unhide hashtag #dogs|Hide person: Sam (@sam@example.org)", string.Join("|", offer.Select(c => c.Row)), "filter choices");
+        Equal(0, Filters.Choices(one, "sam@example.org", null).Count(c => c.Filter.Type == (int)FilterType.Person), "can't filter yourself");
+        var wordle = new Settings { Filters = new List<Filter> { new Filter { Type = (int)FilterType.Word, Value = Filters.Tidy(FilterType.Word, " Wordle ") } } };
+        Check(Filters.Hidden(new Item { Status = new Status { Account = post.Account, Content = "<p>Wordle 1,234 3/6</p>" } }, wordle, "x", true), "word hides the game");
+        Check(!Filters.Hidden(new Item { Status = new Status { Account = post.Account, Content = "<p>Good morning!</p>" } }, wordle, "x", true), "same person's other posts stay");
         one.Status.InReplyTo = "1";
         Check(Filters.Hidden(one, new Settings { HideReplies = true }, "x", true), "hide replies");
 

@@ -18,6 +18,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 - Telegram blocking: Ctrl+Shift+B asks, then blocks and deletes your copy of the chat. Ctrl+Shift+U lists blocked people, to unblock.
 - Ctrl+Shift+T now goes both ways: to your Telegram chats, and from Telegram back to the Mastodon buffer you were in.
 - Safety: files fetched for playing are only ever saved as picture, sound or video files.
+- Fixed: Ctrl+Shift+H no longer always hides the person. It asks what to filter: type a word or phrase (like Wordle), pick one of the post's hashtags, or pick the person. Choose it again to unhide. Ctrl+Shift+U now lists hidden words and hashtags too, so you can undo them.
 
 ## Version 3.0
 

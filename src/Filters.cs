@@ -1,14 +1,57 @@
 // Bark Park - hiding what you don't want to see. Nothing is deleted: turn a filter off and the posts come back.
 
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace BarkPark
 {
     public enum FilterType { Word, Hashtag, Person, Server }
 
+    /// <summary>One thing the filter key offers to hide (or unhide) from the selected row.</summary>
+    public class FilterChoice
+    {
+        public Filter Filter;
+        /// <summary>What it is, for speech: "#wordle" or "Sam".</summary>
+        public string Shown;
+        /// <summary>The row in the list: "Hide hashtag #wordle".</summary>
+        public string Row;
+    }
+
     public static class Filters
     {
+        /// <summary>True if this filter is already in the list (same kind, same words, any case).</summary>
+        public static bool Has(List<Filter> filters, Filter f)
+        {
+            return filters != null && filters.Exists(x => x.Type == f.Type && Same(x.Value, f.Value));
+        }
+
+        /// <summary>
+        /// What the filter key offers for a row: the post's hashtags, then the people on it (never you).
+        /// Typing a word or phrase is offered separately, first in the list.
+        /// </summary>
+        public static List<FilterChoice> Choices(Item item, string myAcct, List<Filter> filters)
+        {
+            var list = new List<FilterChoice>();
+            if (item == null) return list;
+            Action<FilterType, string, string> add = (type, value, shown) =>
+            {
+                var f = new Filter { Type = (int)type, Value = value };
+                if (string.IsNullOrEmpty(value) || list.Exists(c => c.Filter.Type == f.Type && Same(c.Filter.Value, value))) return;
+                list.Add(new FilterChoice { Filter = f, Shown = shown, Row = S.FilterChoiceRow(type, shown, Has(filters, f)) });
+            };
+            if (item.Tag != null) add(FilterType.Hashtag, Tidy(FilterType.Hashtag, item.Tag.Name), "#" + item.Tag.Name);
+            var post = item.Post;
+            if (post != null && post.Tags != null)
+                foreach (var t in post.Tags) add(FilterType.Hashtag, Tidy(FilterType.Hashtag, t.Name), "#" + t.Name);
+            // A boost has two people: who wrote it and who boosted it.
+            var people = new[] { item.Person, item.Status == null ? null : item.Status.Account };
+            foreach (var a in people)
+                if (a != null && a.Acct != null && !Same(a.Acct, myAcct))
+                    add(FilterType.Person, Tidy(FilterType.Person, a.Acct), PostText.OneLine(a.Name) + " (@" + a.Acct + ")");
+            return list;
+        }
+
         /// <summary>Tidies what was typed: "#Dogs" becomes "dogs", "@sam@x.org" becomes "sam@x.org".</summary>
         public static string Tidy(FilterType type, string value)
         {
