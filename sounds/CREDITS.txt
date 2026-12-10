@@ -35,3 +35,4 @@ tgmention.wav - Large Dog Barks Outdoors (R29-56)
 tgsent.wav    - Fast Dog Panting (R24-17)
 voice.wav     - Low Bark and Whine (R01-16)
 tgmedia.wav   - Low Bark and Whine (R01-16), a different moment
+tgreaction.wav - Dog Playing (R01-50), two quick sounds

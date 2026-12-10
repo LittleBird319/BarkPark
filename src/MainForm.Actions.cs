@@ -133,6 +133,7 @@ namespace BarkPark
 
         async void EditPost()
         {
+            if (IsTelegram(_current)) { TgEdit(); return; }
             var post = OwnPost();
             if (post == null) return;
             // Saving an edit without the poll would remove the poll, so these are left alone.
@@ -260,6 +261,9 @@ namespace BarkPark
 
         async void Toggle(string what)
         {
+            // In Telegram, boosting's key forwards and favoriting's key reacts.
+            if (IsTelegram(_current) && what == "reblog") { TgForward(); return; }
+            if (IsTelegram(_current) && what == "favourite") { TgReact(); return; }
             var post = SelectedPost();
             if (post == null) return;
             bool on = what == "reblog" ? post.Boosted : what == "favourite" ? post.Favorited : post.Bookmarked;

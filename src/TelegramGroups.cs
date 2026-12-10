@@ -74,7 +74,7 @@ namespace BarkPark
             var input = Input(key);
             var page = await Task.Run(() => _client.Messages_Search<InputMessagesFilterPinned>(input, "", 0, 100));
             foreach (var m in page.Messages)
-                if (m.From != null) Remember(page.UserOrChat(m.From), TelegramMap.KeyOf(m.From));
+                RememberWho(m, page.UserOrChat);
             var found = page.Messages.Select(Map).Where(m => m != null).ToList();
             foreach (var m in found) m.Pinned = true;
             return found;
@@ -237,6 +237,17 @@ namespace BarkPark
                     if (done.offset <= 0) break;
                 }
             });
+        }
+
+        /// <summary>
+        /// Deletes one message. In a large group it always goes for everyone (Telegram has no "just for me" there).
+        /// Elsewhere, forEveryone also takes it away from the other person or the group.
+        /// </summary>
+        public async Task DeleteMessage(string key, int id, bool forEveryone)
+        {
+            var channel = Peer(key) as Channel;
+            if (channel != null) await Task.Run(() => _client.Channels_DeleteMessages(channel, new[] { id }));
+            else await Task.Run(() => _client.Messages_DeleteMessages(new[] { id }, forEveryone));
         }
 
         public async Task<List<TgPerson>> Blocked()

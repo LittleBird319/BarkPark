@@ -7,6 +7,17 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Version 3.6
+
+- Telegram: send pictures and files. While writing a message, Attach a file (Alt+A) adds one, and your words go under it; they can be left empty. Pictures go as pictures, anything else as a file, up to 2 GB. Press it again to take the file away.
+- Telegram: Ctrl+E edits a message you sent, or the words under your picture or file. Edited messages say "edited", yours and other people's.
+- Telegram: Ctrl+B forwards the selected message to another chat, chosen from your chats ("Don't forward" comes first). Forwarded messages say who first wrote them.
+- Telegram: Ctrl+L reacts to the selected message: thumbs up, heart, laughing and 20 more, by name. Choosing yours again, or "Take back your reaction", removes it. Messages say their reactions, most first, with yours marked, and they update as people react.
+- Telegram: a new dog sound plays when someone reacts to one of your messages (not for your own reactions, and not in muted chats). It can be changed in the sound choices like the others.
+- Auto-read is now Ctrl+Shift+A, because screen readers say "select all" for Ctrl+A. Ctrl+A still works. It works in Telegram chats and the chats list as well as Mastodon.
+
+- Telegram: Shift+Delete deletes the selected message (also "Delete this message" in the Telegram menu). It asks how, offering only what Telegram allows: in a chat with a person, for both of you or just you; in a small group, for everyone or just you; in a large group, for everyone (other people's messages need a group admin). "Don't delete" comes first, so Enter straight away keeps the message. Works in search results too.
+
 ## Version 3.5
 
 - Telegram: the Delete key deletes a chat without blocking anyone, from the chats list or inside the chat (also "Delete chat or leave group" in the Telegram menu). For a person, your copy of the chat is deleted and they keep theirs. For a group, you leave it and it goes from your chats. It always asks first, with No chosen, since it can't be undone. Saved Messages is never deleted.

@@ -28,6 +28,34 @@ static partial class Tests
         Equal("You: Hello, 1 minute ago", TgText.Line(TelegramMap.Message(hello, sam, null, 1), now, TimeStyle.Ago), "my line");
         hello.flags = 0;
 
+        // Edited, forwarded and reactions.
+        var dog = new Message { id = 6, peer_id = new PeerUser { user_id = 7 }, message = "Woof", date = now.AddMinutes(-1), edit_date = now };
+        Equal("Sam Lee: Woof, edited, 1 minute ago", TgText.Line(TelegramMap.Message(dog, sam, null, 1), now, TimeStyle.Ago), "edited is said");
+        dog.flags = Message.Flags.edit_hide;
+        Check(!TelegramMap.Message(dog, sam, null, 1).Edited, "a hidden edit isn't said");
+        dog.flags = 0;
+        dog.edit_date = default(DateTime);
+        dog.fwd_from = new MessageFwdHeader { from_id = new PeerUser { user_id = 8 } };
+        var ann = new User { id = 8, first_name = "Ann" };
+        Equal("Sam Lee: Forwarded from Ann. Woof, 1 minute ago", TgText.Line(TelegramMap.Message(dog, sam, null, 1, ann), now, TimeStyle.Ago), "forwarded from someone");
+        dog.fwd_from = new MessageFwdHeader { from_name = "Hidden Hound" };
+        Check(TgText.Body(TelegramMap.Message(dog, sam, null, 1)).StartsWith("Forwarded from Hidden Hound. "), "forwarded from someone hidden");
+        dog.fwd_from = new MessageFwdHeader();
+        Check(TgText.Body(TelegramMap.Message(dog, sam, null, 1)).StartsWith("Forwarded from someone. "), "forwarded from no one known");
+        dog.fwd_from = null;
+        dog.reactions = new MessageReactions
+        {
+            results = new[]
+            {
+                new ReactionCount { reaction = new ReactionEmoji { emoticon = "❤" }, count = 1 },
+                new ReactionCount { reaction = new ReactionEmoji { emoticon = "\U0001F44D" }, count = 3, flags = ReactionCount.Flags.has_chosen_order },
+                new ReactionCount { reaction = new ReactionCustomEmoji { document_id = 5 }, count = 2 },
+            }
+        };
+        Equal("Sam Lee: Woof, reactions: thumbs up 3, including yours; custom reaction 2; heart 1, 1 minute ago",
+            TgText.Line(TelegramMap.Message(dog, sam, null, 1), now, TimeStyle.Ago), "reactions, most first, yours said");
+        Equal("heart", TgText.ReactionName("❤️"), "a heart with or without its variation selector");
+
         Func<int, bool, string> audio = (seconds, voice) =>
         {
             hello.message = "";

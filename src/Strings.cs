@@ -482,7 +482,7 @@ namespace BarkPark
             "Control+Shift+2: Followers\r\n" +
             "F5: get new posts\r\n" +
             "Control+O: load older\r\n" +
-            "Control+A: turn auto-read on or off for this buffer\r\n" +
+            "Control+Shift+A: turn auto-read on or off for this buffer, in Mastodon or Telegram (Control+A works too, but screen readers also say \"select all\")\r\n" +
             "Control+W: dismiss this buffer\r\n" +
             "Control+Delete: clear this buffer\r\n" +
             "Shift+Left: move this buffer up the list\r\n" +
@@ -497,6 +497,10 @@ namespace BarkPark
             "Enter: open the selected chat\r\n" +
             "Control+P: write a message to the chat\r\n" +
             "Control+R: reply to the selected message\r\n" +
+            "Alt+A, while writing: attach a picture or file to send, with your words under it. Press it again to take the file away\r\n" +
+            "Control+E: edit a message you sent\r\n" +
+            "Control+B: forward the selected message to another chat\r\n" +
+            "Control+L: react to the selected message, or take your reaction back\r\n" +
             "Control+O: load older messages\r\n" +
             "Control+Enter: send, while writing\r\n" +
             "Control+M: play or view the media in a message, or save its file\r\n" +
@@ -507,6 +511,7 @@ namespace BarkPark
             "Control+Shift+B: block this person and delete the chat, or unblock\r\n" +
             "Control+Shift+U: people you've blocked\r\n" +
             "Delete: delete your chat with this person (without blocking), or leave this group. It asks first\r\n" +
+            "Shift+Delete: delete the selected message: for both of you or just you, or for the group. It asks first\r\n" +
             "F1: this list of keys\r\n" +
             "\r\n" +
             "Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.\r\n";
@@ -550,6 +555,55 @@ namespace BarkPark
         public const string MenuTgBlock = "&Block or unblock this person...";
         public const string MenuTgBlocked = "Bloc&ked people...";
         public const string MenuTgDeleteChat = "Dele&te chat or leave group...";
+        public const string MenuTgDeleteMessage = "Delete this m&essage...";
+        public static string TgDeleteMessageTitle(string message) { return "Delete this message? " + message; }
+        public const string TgDontDelete = "Don't delete";
+        public const string TgDeleteIt = "Delete it";
+        public static string TgDeleteForBoth(string who) { return "Delete for me and " + who; }
+        public const string TgDeleteForMe = "Delete just for me";
+        public const string TgDeleteForAll = "Delete for everyone in the group";
+        public const string TgDeleteForAllAdmin = "Delete for everyone in the group (only group admins can)";
+        public const string TgMessageDeleted = "Message deleted.";
+        // sending files
+        public const string TgFileTypes = "All files|*.*|Pictures|*.jpg;*.jpeg;*.png;*.gif;*.webp|Sound|*.mp3;*.wav;*.ogg;*.opus;*.m4a;*.flac|Video|*.mp4;*.m4v;*.mov;*.webm";
+        public static string TgRemoveFileButton(string name) { return "Remove &attached file: " + name; }
+        public static string TgFileAttached(string name) { return "Attached " + name + ". Your words go under it, and can be left empty."; }
+        public static string TgFileRemoved(string name) { return name + " is no longer attached."; }
+        public const string TgFileEmpty = "That file is empty.";
+        public const string TgFileTooBig = "That file is bigger than 2 GB, which is the most Telegram takes.";
+        public const string TgSendingFile = "Sending the file. This can take a while for a big one.";
+        public const string TgFileRefused = "Telegram didn't take that file.";
+        public const string TgCaptionTooLong = "The words under a file can be at most 1024 characters.";
+        // editing
+        public const string MenuTgEdit = "&Edit your message...";
+        public const string TgEditTitle = "Edit your message";
+        public const string TgEditedNow = "Message edited.";
+        public const string TgEditFailed = "The message wasn't changed. ";
+        public const string TgEdited = "edited";
+        public const string TgOnlyYours = "You can only edit messages you sent.";
+        public const string TgTooLateToEdit = "It's too late to edit that message. Telegram allows it for 48 hours.";
+        // forwarding
+        public const string MenuTgForward = "&Forward message...";
+        public static string TgForwardTitle(string message) { return "Forward to which chat? " + message; }
+        public const string TgDontForward = "Don't forward";
+        public static string TgForwarded(string to) { return "Forwarded to " + to + "."; }
+        public static string TgForwardedFrom(string who) { return "Forwarded from " + who; }
+        public const string TgSomeone = "someone";
+        public const string TgNoChatsYet = "Your chats haven't loaded yet.";
+        public const string TgNoForwarding = "This chat doesn't allow forwarding its messages.";
+        // reactions
+        public const string MenuTgReact = "Rea&ct to message...";
+        public static string TgReactTitle(string message) { return "React with? " + message; }
+        public const string TgDontReact = "Don't react";
+        public static string TgTakeBackReaction(string name) { return "Take back your reaction, " + name; }
+        public const string TgYours = "yours";
+        public const string TgIncludingYours = "including yours";
+        public static string TgReactionsAre(string list) { return "reactions: " + list; }
+        public const string TgOtherReaction = "custom reaction";
+        public static string TgReacted(string name) { return "Reacted with " + name + "."; }
+        public const string TgReactionTakenBack = "Reaction taken back.";
+        public const string TgReactionNotAllowed = "This chat doesn't allow that reaction.";
+        public const string TgTooManyReactions = "This message has as many different reactions as Telegram allows. Choose one already on it.";
         public static string TgDeleteChatQuestion(string who)
         {
             return "Delete your chat with " + who + "?\r\n\r\nYour copy of the messages is deleted and can't be brought back. " + who + " keeps theirs. They aren't blocked.";

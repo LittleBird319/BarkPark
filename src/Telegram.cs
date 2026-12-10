@@ -23,6 +23,8 @@ namespace BarkPark
         public event Action<TgMessage> Arrived, Edited;
         /// <summary>Message numbers that were deleted, and the large group they were in (null: a person or small group).</summary>
         public event Action<string, int[]> Deleted;
+        /// <summary>The chat, the message, and its reactions now.</summary>
+        public event Action<string, int, List<TgReaction>> Reacted;
         public event Action<string, int> Unread;
         public event Action<string, string> Typing;
         public event Action Lost;
@@ -123,15 +125,25 @@ namespace BarkPark
             var key = TelegramMap.KeyOf(raw.Peer);
             var chat = Peer(key);
             if (!TelegramMap.Shown(chat)) return null;
-            return TelegramMap.Message(raw, chat, raw.From == null ? null : Peer(TelegramMap.KeyOf(raw.From)), _myId);
+            var m = raw as TL.Message;
+            var origin = m != null && m.fwd_from != null && m.fwd_from.from_id != null ? Peer(TelegramMap.KeyOf(m.fwd_from.from_id)) : null;
+            return TelegramMap.Message(raw, chat, raw.From == null ? null : Peer(TelegramMap.KeyOf(raw.From)), _myId, origin);
+        }
+
+        /// <summary>Remembers who wrote a message and, if it was forwarded, who first wrote it.</summary>
+        void RememberWho(MessageBase raw, Func<Peer, IPeerInfo> lookup)
+        {
+            if (raw == null) return;
+            if (raw.From != null) Remember(lookup(raw.From), TelegramMap.KeyOf(raw.From));
+            var m = raw as TL.Message;
+            if (m != null && m.fwd_from != null && m.fwd_from.from_id != null) Remember(lookup(m.fwd_from.from_id), TelegramMap.KeyOf(m.fwd_from.from_id));
         }
 
         public async Task<List<TgChat>> Chats()
         {
             var all = await Task.Run(() => _client.Messages_GetDialogs(default(DateTime), 0, null, ChatsAtOnce));
             foreach (var d in all.Dialogs.OfType<TL.Dialog>()) Remember(all.UserOrChat(d.Peer), TelegramMap.KeyOf(d.Peer), true);
-            foreach (var m in all.Messages)
-                if (m.From != null) Remember(all.UserOrChat(m.From), TelegramMap.KeyOf(m.From));
+            foreach (var m in all.Messages) RememberWho(m, all.UserOrChat);
             var chats = new List<TgChat>();
             foreach (var d in all.Dialogs.OfType<TL.Dialog>())
             {
@@ -165,8 +177,7 @@ namespace BarkPark
         {
             var input = Input(key);
             var page = await Task.Run(() => _client.Messages_GetHistory(input, before, default(DateTime), 0, MessagesAtOnce));
-            foreach (var m in page.Messages)
-                if (m.From != null) Remember(page.UserOrChat(m.From), TelegramMap.KeyOf(m.From));
+            foreach (var m in page.Messages) RememberWho(m, page.UserOrChat);
             return page.Messages.Select(Map).Where(m => m != null).ToList();
         }
 
@@ -178,6 +189,60 @@ namespace BarkPark
             m.ChatKey = key;
             m.Mine = true;
             return m;
+        }
+
+        /// <summary>Sends a file, with words under it. Pictures go as pictures; anything else as a file.</summary>
+        public async Task<TgMessage> SendFile(string key, string path, string caption, int replyTo)
+        {
+            var input = Input(key);
+            var sent = await Task.Run(async () =>
+            {
+                var file = await _client.UploadFileAsync(path);
+                return await _client.SendMediaAsync(input, caption, file, null, replyTo);
+            });
+            var m = Map(sent) ?? new TgMessage { ChatKey = key, Id = sent.id, Text = caption, Media = S.TgFile, Date = DateTime.UtcNow };
+            m.ChatKey = key;
+            m.Mine = true;
+            return m;
+        }
+
+        /// <summary>Changes the words of a message you sent. Returns it as it is now, if Telegram said.</summary>
+        public async Task<TgMessage> Edit(string key, int id, string text)
+        {
+            var input = Input(key);
+            var result = await Task.Run(() => _client.Messages_EditMessage(input, id, text));
+            var edited = result.UpdateList.OfType<UpdateEditMessage>().Select(u => Map(u.message)).FirstOrDefault(m => m != null);
+            if (edited != null) edited.Mine = true;
+            return edited;
+        }
+
+        /// <summary>Sends a message on to another chat, saying who first wrote it.</summary>
+        public async Task<List<TgMessage>> Forward(string fromKey, int id, string toKey)
+        {
+            var from = Input(fromKey);
+            var to = Input(toKey);
+            var sent = await Task.Run(() => _client.ForwardMessagesAsync(from, new[] { id }, to));
+            var list = new List<TgMessage>();
+            foreach (var raw in sent)
+            {
+                var m = Map(raw);
+                if (m == null) continue;
+                m.Mine = true;
+                list.Add(m);
+            }
+            return list;
+        }
+
+        /// <summary>Reacts with an emoji, or takes your reaction back (null). Returns the reactions now, if Telegram said.</summary>
+        public async Task<List<TgReaction>> React(string key, int id, string emoji)
+        {
+            var input = Input(key);
+            var reaction = emoji == null ? null : new Reaction[] { new ReactionEmoji { emoticon = emoji } };
+            var result = await Task.Run(() => _client.Messages_SendReaction(input, id, reaction));
+            var update = result.UpdateList.OfType<UpdateMessageReactions>().FirstOrDefault();
+            if (update != null) return TelegramMap.Reactions(update.reactions);
+            var edit = result.UpdateList.OfType<UpdateEditMessage>().Select(u => Map(u.message)).FirstOrDefault(m => m != null);
+            return edit == null ? null : edit.Reactions;
         }
 
         public async Task MarkRead(string key, int upTo)
@@ -237,6 +302,11 @@ namespace BarkPark
                     var p = (UpdatePinnedChannelMessages)update;
                     if (Pins != null) Pins("s" + p.channel_id, p.messages, p.flags.HasFlag(UpdatePinnedChannelMessages.Flags.pinned));
                 }
+                else if (update is UpdateMessageReactions)
+                {
+                    var r = (UpdateMessageReactions)update;
+                    if (Reacted != null) Reacted(TelegramMap.KeyOf(r.peer), r.msg_id, TelegramMap.Reactions(r.reactions));
+                }
                 else if (update is UpdateReadHistoryInbox)
                 {
                     var r = (UpdateReadHistoryInbox)update;
@@ -287,9 +357,17 @@ namespace BarkPark
                 case "PHONE_CODE_INVALID": return S.TgBadCode;
                 case "PHONE_CODE_EXPIRED": return S.TgOldCode;
                 case "PASSWORD_HASH_INVALID": return S.TgBadPassword;
-                case "CHAT_ADMIN_REQUIRED": case "RIGHT_FORBIDDEN": case "CHAT_WRITE_FORBIDDEN": return S.TgNotAllowed;
+                case "CHAT_ADMIN_REQUIRED": case "RIGHT_FORBIDDEN": case "CHAT_WRITE_FORBIDDEN": case "MESSAGE_DELETE_FORBIDDEN": return S.TgNotAllowed;
                 case "USER_PRIVACY_RESTRICTED": case "USER_NOT_MUTUAL_CONTACT": return S.TgPrivacy;
                 case "USER_ALREADY_PARTICIPANT": return S.TgAlreadyIn;
+                case "MESSAGE_NOT_MODIFIED": return S.TgNoChange;
+                case "MESSAGE_EDIT_TIME_EXPIRED": return S.TgTooLateToEdit;
+                case "MESSAGE_AUTHOR_REQUIRED": return S.TgOnlyYours;
+                case "CHAT_FORWARDS_RESTRICTED": return S.TgNoForwarding;
+                case "REACTION_INVALID": case "REACTION_EMPTY": return S.TgReactionNotAllowed;
+                case "REACTIONS_TOO_MANY": return S.TgTooManyReactions;
+                case "FILE_PARTS_INVALID": case "FILE_PART_SIZE_INVALID": case "MEDIA_EMPTY": case "MEDIA_INVALID": return S.TgFileRefused;
+                case "MEDIA_CAPTION_TOO_LONG": return S.TgCaptionTooLong;
                 case "USERS_TOO_FEW": return S.TgTooFew;
                 case "CHAT_NOT_MODIFIED": return S.TgNoChange;
                 case "AUTH_KEY_UNREGISTERED": case "SESSION_REVOKED": case "SESSION_EXPIRED": return S.TgSignedOutThere;

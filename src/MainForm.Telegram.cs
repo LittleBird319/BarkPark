@@ -82,6 +82,7 @@ namespace BarkPark
             tg.Deleted += (chat, ids) => OnUi(tg, () => TgRemove(i => ids.Contains(i.Message.Id) &&
                 (chat == null ? !i.Message.ChatKey.StartsWith("s") : i.Message.ChatKey == chat)));
             tg.Pins += (chat, ids, pinned) => OnUi(tg, () => TgPinsChanged(chat, ids, pinned));
+            tg.Reacted += (chat, id, reactions) => OnUi(tg, () => TgReactionsChanged(chat, id, reactions));
             tg.Unread += (key, n) => OnUi(tg, () => SetUnread(key, n));
             // Shown on the status line only: speaking it would talk over you.
             tg.Typing += (key, who) => OnUi(tg, () => { if (_current != null && _current.Key == "tg:" + key) _status.Text = S.TgTyping(who); });
@@ -332,16 +333,68 @@ namespace BarkPark
 
         void TgEdited(TgMessage m)
         {
-            bool shown = false;
-            foreach (var b in _buffers.Where(x => x.Key == "tg:" + m.ChatKey))
-                foreach (var i in b.All.Where(i => i.Message.Id == m.Id)) { i.Message = m; shown |= b == _current; }
-            TgChat chat;
-            if (_tgChats.TryGetValue(m.ChatKey, out chat) && chat.Last != null && chat.Last.Id == m.Id)
+            bool reacted = false;
+            TgChanged(m.ChatKey, m.Id, was =>
             {
-                chat.Last = m;
+                reacted |= OthersReacted(was, m.Reactions);
+                // Search results keep saying which chat they're in.
+                var now = m.Copy();
+                now.ShowChat = was.ShowChat;
+                return now;
+            });
+            if (reacted) ReactionSound(m.ChatKey);
+        }
+
+        void TgReactionsChanged(string key, int id, List<TgReaction> reactions)
+        {
+            if (key == null || reactions == null) return;
+            bool reacted = false;
+            TgChanged(key, id, was =>
+            {
+                reacted |= OthersReacted(was, reactions);
+                var now = was.Copy();
+                now.Reactions = reactions;
+                return now;
+            });
+            if (reacted) ReactionSound(key);
+        }
+
+        /// <summary>Someone else added a reaction to your message. Your own reactions don't count.</summary>
+        static bool OthersReacted(TgMessage was, List<TgReaction> now)
+        {
+            if (!was.Mine || now == null) return false;
+            Func<List<TgReaction>, int> others = list => list == null ? 0 : list.Sum(r => r.Count) - list.Count(r => r.Mine);
+            return others(now) > others(was.Reactions);
+        }
+
+        /// <summary>Played once, whichever buffers show the message; not in a muted chat.</summary>
+        void ReactionSound(string key)
+        {
+            TgChat chat;
+            if (_tgChats.TryGetValue(key, out chat) && chat.Muted) return;
+            Sounds.Play("tgreaction");
+        }
+
+        /// <summary>
+        /// Puts a changed message everywhere it's shown: its chat, search results and the chat list.
+        /// The list is redrawn only if you're looking at it, keeping your place.
+        /// </summary>
+        void TgChanged(string key, int id, Func<TgMessage, TgMessage> change)
+        {
+            bool shown = false;
+            foreach (var b in _buffers.Where(x => x.Key == "tg:" + key || x.Kind == "tgsearch"))
+                foreach (var i in b.All.Where(i => i.Message != null && i.Message.ChatKey == key && i.Message.Id == id))
+                {
+                    i.Message = change(i.Message);
+                    shown |= b == _current;
+                }
+            TgChat chat;
+            if (_tgChats.TryGetValue(key, out chat) && chat.Last != null && chat.Last.Id == id)
+            {
+                chat.Last = change(chat.Last);
                 shown |= _current != null && _current.Key == "telegram";
             }
-            if (shown) Redraw();
+            if (shown) RedrawInPlace();
         }
 
         void SetUnread(string key, int count)
@@ -355,8 +408,9 @@ namespace BarkPark
         void TgRemove(Func<Item, bool> gone)
         {
             bool here = false;
-            foreach (var b in _buffers.Where(x => x.Kind == "tg"))
-                if (b.All.RemoveAll(i => gone(i)) > 0) here |= b == _current;
+            // Chats and message search results; "find people" rows have no message.
+            foreach (var b in _buffers.Where(x => x.Kind == "tg" || x.Kind == "tgsearch"))
+                if (b.All.RemoveAll(i => i.Message != null && gone(i)) > 0) here |= b == _current;
             foreach (var chat in _tgChats.Values)
                 if (chat.Last != null && gone(Item.Of(chat.Last)))
                 {
@@ -391,10 +445,11 @@ namespace BarkPark
             var key = chat.Key;
             var to = replying && item != null ? item.Message : null;
             var title = to != null ? S.ReplyTitle(to.Mine ? S.TgYou : TgText.Name(to.Sender)) : S.TgWriteTitle(TgText.Name(chat.Title));
-            using (var d = new TgMessageDialog(title, async words =>
+            using (var d = new TgMessageDialog(title, async (words, file) =>
             {
-                var sent = await tg.Send(key, words, to == null ? 0 : to.Id);
-                Arrived(sent);
+                int replyTo = to == null ? 0 : to.Id;
+                var sent = file == null ? await tg.Send(key, words, replyTo) : await tg.SendFile(key, file, words, replyTo);
+                if (tg == _tg) Arrived(sent);
             }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }))
                 if (d.ShowDialog(this) != DialogResult.OK) return;
             Sounds.Play("tgsent");

@@ -1,6 +1,7 @@
 // Bark Park - turning what Telegram sends into Bark Park's plain chats and messages.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TL;
 
@@ -66,8 +67,9 @@ namespace BarkPark
 
         /// <param name="chat">The person or group the message is in.</param>
         /// <param name="sender">Who wrote it, if Telegram said.</param>
+        /// <param name="origin">For a forwarded message, who first wrote it, if Telegram said.</param>
         /// <returns>Null for things that aren't messages, such as "someone joined".</returns>
-        public static TgMessage Message(MessageBase raw, IPeerInfo chat, IPeerInfo sender, long myId)
+        public static TgMessage Message(MessageBase raw, IPeerInfo chat, IPeerInfo sender, long myId, IPeerInfo origin = null)
         {
             var m = raw as TL.Message;
             if (m == null) return null;
@@ -85,7 +87,13 @@ namespace BarkPark
                 Pinned = m.flags.HasFlag(TL.Message.Flags.pinned),
                 Text = m.message ?? "",
                 Date = m.date,
+                Edited = m.edit_date != default(DateTime) && !m.flags.HasFlag(TL.Message.Flags.edit_hide),
+                Reactions = Reactions(m.reactions),
             };
+            if (m.fwd_from != null)
+                // Someone who hides their account when forwarded has only a name.
+                result.ForwardedFrom = !string.IsNullOrEmpty(m.fwd_from.from_name) ? PostText.OneLine(m.fwd_from.from_name)
+                    : origin != null ? NameOf(origin) : S.TgSomeone;
             int seconds = m.ttl_period;
             bool secret = false;
             var photo = m.media as MessageMediaPhoto;
@@ -123,6 +131,24 @@ namespace BarkPark
             }
             if (seconds > 0) result.Expires = m.date.AddSeconds(seconds);
             return result;
+        }
+
+        /// <summary>The reactions on a message, most first.</summary>
+        public static List<TgReaction> Reactions(MessageReactions r)
+        {
+            var list = new List<TgReaction>();
+            if (r == null || r.results == null) return list;
+            foreach (var c in r.results.Where(c => c != null && c.count > 0).OrderByDescending(c => c.count))
+            {
+                var emoji = c.reaction as ReactionEmoji;
+                list.Add(new TgReaction
+                {
+                    Emoji = emoji == null ? null : emoji.emoticon,
+                    Count = c.count,
+                    Mine = c.flags.HasFlag(ReactionCount.Flags.has_chosen_order),
+                });
+            }
+            return list;
         }
 
         static string KindOf(Document d)

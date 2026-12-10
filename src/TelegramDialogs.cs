@@ -1,6 +1,7 @@
 // Bark Park - the Telegram windows: signing in, and writing a message.
 
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -138,34 +139,80 @@ namespace BarkPark
     class TgMessageDialog : Dialog
     {
         readonly TextBox _text = new TextBox { Multiline = true, Height = 130, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true };
-        readonly Func<string, Task> _send;
+        readonly Func<string, string, Task> _send;
         readonly Action _typing;
+        readonly Button _attach;
+        readonly string _was;
+        readonly bool _mayBeEmpty;
         DateTime _toldTyping;
         bool _sending, _sent;
+        /// <summary>The file to send with the words, or null.</summary>
+        string _file;
 
-        public TgMessageDialog(string title, Func<string, Task> send, Action typing) : base(title, 520, 260)
+        /// <param name="send">Gets the words and the file chosen (null for none).</param>
+        /// <param name="text">For editing: the words as they are now. Editing has no Attach button.</param>
+        /// <param name="mayBeEmpty">For editing a picture or file: its words can all be taken away.</param>
+        public TgMessageDialog(string title, Func<string, string, Task> send, Action typing, string text = null, bool mayBeEmpty = false)
+            : base(title, 520, 260)
         {
             _send = send;
             _typing = typing;
+            _was = text;
+            _mayBeEmpty = mayBeEmpty;
             Add(_text, S.TgMessageLabel);
-            var go = Button(S.SendButton, (s, e) => Go());
+            if (text != null) _text.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            var go = Button(text != null ? S.SaveButton : S.SendButton, (s, e) => Go());
             var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
-            Buttons(go, cancel);
+            if (text == null)
+            {
+                _attach = Button(S.AttachButton, (s, e) => Attach());
+                Buttons(go, _attach, cancel);
+            }
+            else Buttons(go, cancel);
             CancelButton = cancel;
             _text.TextChanged += (s, e) =>
             {
-                if (_text.TextLength == 0 || DateTime.UtcNow - _toldTyping < TimeSpan.FromSeconds(5)) return;
+                if (_was != null || _text.TextLength == 0 || DateTime.UtcNow - _toldTyping < TimeSpan.FromSeconds(5)) return;
                 _toldTyping = DateTime.UtcNow;
                 _typing();
             };
             FormClosing += (s, e) =>
             {
                 if (_sending) { e.Cancel = true; return; }
-                if (!_sent && _text.Text.Trim().Length > 0 &&
+                bool changed = _was != null ? _text.Text.Trim() != _was.Trim() : _text.Text.Trim().Length > 0 || _file != null;
+                if (!_sent && changed &&
                     MessageBox.Show(this, S.TgDiscard, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                         MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
             };
         }
+
+        /// <summary>One file at a time, as Telegram's own apps send them. Pressed again, it takes the file away.</summary>
+        void Attach()
+        {
+            if (_sending) return;
+            if (_file != null)
+            {
+                Speech.Say(S.TgFileRemoved(Path.GetFileName(_file)));
+                _file = null;
+                _attach.Text = S.AttachButton;
+                return;
+            }
+            using (var open = new OpenFileDialog { Filter = S.TgFileTypes })
+            {
+                if (open.ShowDialog(this) != DialogResult.OK) return;
+                var size = new FileInfo(open.FileName).Length;
+                if (size == 0) { MessageBox.Show(this, S.TgFileEmpty, Text); return; }
+                if (size > MostBytes) { MessageBox.Show(this, S.TgFileTooBig, Text); return; }
+                _file = open.FileName;
+            }
+            var name = Path.GetFileName(_file);
+            _attach.Text = S.TgRemoveFileButton(name.Replace("&", "&&"));
+            Speech.Say(S.TgFileAttached(name));
+            _text.Focus();
+        }
+
+        /// <summary>Telegram takes files up to 2 GB.</summary>
+        const long MostBytes = 2000L * 1024 * 1024;
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -177,12 +224,16 @@ namespace BarkPark
         {
             if (_sending) return;
             var words = _text.Text.Trim().Replace("\r\n", "\n");
-            if (words.Length == 0) { Speech.Say(S.TgEmpty); return; }
-            if (words.Length > 4096) { MessageBox.Show(this, S.TgTooLong(words.Length - 4096), Text); return; }
+            if (words.Length == 0 && _file == null && !_mayBeEmpty) { Speech.Say(S.TgEmpty); return; }
+            // Words under a picture or file can be shorter than a message.
+            int most = _file != null || _mayBeEmpty ? 1024 : 4096;
+            if (words.Length > most) { MessageBox.Show(this, S.TgTooLong(words.Length - most), Text); return; }
+            if (_was != null && words == _was.Trim().Replace("\r\n", "\n")) { _sent = true; DialogResult = DialogResult.Cancel; return; }
             _sending = true;
+            if (_file != null) Speech.Say(S.TgSendingFile);
             try
             {
-                await _send(words);
+                await _send(words, _file);
                 _sent = true;
                 _sending = false;
                 DialogResult = DialogResult.OK;
@@ -191,7 +242,7 @@ namespace BarkPark
             {
                 _sending = false;
                 // The window stays open, so nothing you typed is lost.
-                MessageBox.Show(this, S.TgSendFailed + TelegramService.Explain(ex), Text);
+                MessageBox.Show(this, (_was != null ? S.TgEditFailed : S.TgSendFailed) + TelegramService.Explain(ex), Text);
             }
         }
     }

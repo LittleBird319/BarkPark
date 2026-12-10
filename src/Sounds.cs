@@ -15,14 +15,15 @@ namespace BarkPark
     static class Sounds
     {
         public static readonly string[] Names = { "startup", "newpost", "mention", "message", "notification", "sent", "boost", "favorite", "error", "open", "dismiss", "update", "picture", "audio", "video", "voice",
-            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia" };
+            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia", "tgreaction" };
 
         static readonly string[] Words = { "Bark Park opens", "New posts arrive", "Someone mentions you", "A direct message arrives",
             "Other notifications", "Your post is sent", "You boost a post", "You favorite a post", "Something didn't work",
             "You open a new buffer", "You dismiss a buffer", "A conversation or search updates, or you get more yourself",
             "A picture or file in a post", "Audio in a post", "A video in a post", "Telegram: you arrow onto a voice message",
             "Telegram: a message in a private chat", "Telegram: a message in a group", "Telegram: someone mentions or replies to you in a group",
-            "Telegram: your message is sent", "Telegram: you arrow onto a message with a picture, audio, video or file" };
+            "Telegram: your message is sent", "Telegram: you arrow onto a message with a picture, audio, video or file",
+            "Telegram: someone reacts to your message" };
 
         // The first that exists is used: a dog-park choice if you have it, otherwise one Windows comes with.
         static readonly string[][] Suggested =
@@ -48,11 +49,12 @@ namespace BarkPark
             new[] { "Windows Notify Messaging.wav", "Windows Notify Messaging.wav" },
             new[] { "Windows Notify Messaging.wav", "Windows Notify Messaging.wav" },
             new[] { "Windows Notify Calendar.wav", "Windows Notify Calendar.wav" },
-            new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" }
+            new[] { "Windows Navigation Start.wav", "Windows Navigation Start.wav" },
+            new[] { "Windows Ding.wav", "Windows Ding.wav" }
         };
 
         static readonly string[] IncludedFirst = { "boost", "newpost", "open", "dismiss", "update", "sent", "notification", "picture", "audio", "video", "voice",
-            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia" };
+            "tgmessage", "tggroup", "tgmention", "tgsent", "tgmedia", "tgreaction" };
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park", "Sounds"); } }
 

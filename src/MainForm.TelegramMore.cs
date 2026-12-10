@@ -352,6 +352,153 @@ namespace BarkPark
             Speech.Say(chat.IsGroup ? S.TgLeft(name) : S.TgChatDeleted(name));
         }
 
+        /// <summary>
+        /// Shift+Delete in Telegram: deletes the selected message, after asking how. "Don't delete" is first,
+        /// so pressing Enter straight away keeps it. Only what Telegram allows here is offered.
+        /// </summary>
+        async void TgDeleteMessage()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var item = Selected;
+            var m = item == null ? null : item.Message;
+            if (m == null) { Speech.Say(S.TgChooseMessage); return; }
+            var key = m.ChatKey;
+            bool saved = tg.IsMe(key), large = key.StartsWith("s"), person = key.StartsWith("u");
+            TgChat chat;
+            var other = person && _tgChats.TryGetValue(key, out chat) ? TgText.Name(chat.Title) : TgText.Name(m.ChatTitle);
+            // Each choice: its words, and whether it goes for everyone.
+            var choices = new List<KeyValuePair<string, bool>>();
+            if (saved) choices.Add(new KeyValuePair<string, bool>(S.TgDeleteIt, false));
+            else if (person)
+            {
+                choices.Add(new KeyValuePair<string, bool>(S.TgDeleteForBoth(other), true));
+                choices.Add(new KeyValuePair<string, bool>(S.TgDeleteForMe, false));
+            }
+            else if (large)
+                choices.Add(new KeyValuePair<string, bool>(m.Mine ? S.TgDeleteForAll : S.TgDeleteForAllAdmin, true));
+            else
+            {
+                choices.Add(new KeyValuePair<string, bool>(m.Mine ? S.TgDeleteForAll : S.TgDeleteForAllAdmin, true));
+                choices.Add(new KeyValuePair<string, bool>(S.TgDeleteForMe, false));
+            }
+            var rows = new List<string> { S.TgDontDelete };
+            rows.AddRange(choices.Select(c => c.Key));
+            var said = TgText.Line(m, DateTime.UtcNow, (TimeStyle)_settings.Times);
+            int at = Ask.Choose(this, S.TgDeleteMessageTitle(said.Length > 120 ? said.Substring(0, 120) + "..." : said), rows);
+            if (at <= 0) return;
+            bool everyone = choices[at - 1].Value;
+            bool done = false;
+            await TgDo(async () => { await tg.DeleteMessage(key, m.Id, everyone); done = true; });
+            if (!done || tg != _tg) return;
+            TgRemove(i => i.Message != null && i.Message.ChatKey == key && i.Message.Id == m.Id);
+            Sounds.Play("dismiss");
+            Speech.Say(S.TgMessageDeleted);
+        }
+
+        /// <summary>The selected Telegram message, or null after saying to choose one.</summary>
+        TgMessage ChosenMessage()
+        {
+            var m = Selected == null ? null : Selected.Message;
+            if (m == null) Speech.Say(S.TgChooseMessage);
+            return m;
+        }
+
+        /// <summary>A message said briefly, for the title of a window about it.</summary>
+        string Briefly(TgMessage m)
+        {
+            var said = TgText.Line(m, DateTime.UtcNow, (TimeStyle)_settings.Times);
+            return said.Length > 120 ? said.Substring(0, 120) + "..." : said;
+        }
+
+        /// <summary>Ctrl+E: changes the words of a message you sent, or of the words under your picture or file.</summary>
+        void TgEdit()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var m = ChosenMessage();
+            if (m == null) return;
+            if (!m.Mine) { Speech.Say(S.TgOnlyYours); return; }
+            bool edited = false;
+            using (var d = new TgMessageDialog(S.TgEditTitle, async (words, file) =>
+            {
+                var now = await tg.Edit(m.ChatKey, m.Id, words);
+                edited = true;
+                if (tg != _tg) return;
+                if (now != null) TgEdited(now);
+                else TgChanged(m.ChatKey, m.Id, was => { var c = was.Copy(); c.Text = words; c.Edited = true; return c; });
+            }, () => { }, m.Text, m.Media != null))
+                d.ShowDialog(this);
+            if (!edited) return;
+            Sounds.Play("tgsent");
+            Speech.Say(S.TgEditedNow);
+        }
+
+        /// <summary>Ctrl+B: sends the selected message on to another chat. "Don't forward" comes first.</summary>
+        async void TgForward()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var m = ChosenMessage();
+            if (m == null) return;
+            // In the chat list's order: pinned chats, then the newest.
+            var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
+            var chats = (list != null ? list.All.Where(i => i.Chat != null).Select(i => i.Chat) : _tgChats.Values)
+                .Where(c => !c.CanJoin).ToList();
+            if (chats.Count == 0) { Speech.Say(S.TgNoChatsYet); return; }
+            var rows = new List<string> { S.TgDontForward };
+            rows.AddRange(chats.Select(c => TgText.Name(c.Title) + (c.IsGroup ? ", " + S.TgGroup : "")));
+            int at = Ask.Choose(this, S.TgForwardTitle(Briefly(m)), rows);
+            if (at <= 0) return;
+            var to = chats[at - 1];
+            List<TgMessage> sent = null;
+            await TgDo(async () => { sent = await tg.Forward(m.ChatKey, m.Id, to.Key); });
+            if (sent == null || tg != _tg) return;
+            foreach (var x in sent) Arrived(x);
+            Sounds.Play("tgsent");
+            Speech.Say(S.TgForwarded(TgText.Name(to.Title)));
+        }
+
+        /// <summary>
+        /// Ctrl+L: reacts to the selected message, or takes your reaction back. "Don't react" comes first,
+        /// then taking yours back if you have one, then the reactions, yours marked.
+        /// </summary>
+        async void TgReact()
+        {
+            var tg = Connected();
+            if (tg == null) return;
+            var m = ChosenMessage();
+            if (m == null) return;
+            var mine = m.Reactions.Where(r => r.Mine).Select(r => r.Emoji).FirstOrDefault(e => e != null);
+            var rows = new List<string> { S.TgDontReact };
+            // Each row after the first: the emoji to send, or null to take yours back.
+            var picks = new List<string>();
+            if (m.Reactions.Any(r => r.Mine))
+            {
+                rows.Add(S.TgTakeBackReaction(TgText.ReactionName(mine)));
+                picks.Add(null);
+            }
+            foreach (var r in TgText.ReactionChoices)
+            {
+                var have = m.Reactions.FirstOrDefault(x => x.Emoji != null && x.Emoji.Replace("️", "") == r[0]);
+                var row = r[1];
+                if (have != null) row += ", " + have.Count + (have.Mine ? ", " + S.TgYours : "");
+                rows.Add(row);
+                picks.Add(r[0]);
+            }
+            int at = Ask.Choose(this, S.TgReactTitle(Briefly(m)), rows);
+            if (at <= 0) return;
+            var emoji = picks[at - 1];
+            // Choosing your own reaction again takes it back, as in Telegram's apps.
+            if (emoji != null && mine != null && mine.Replace("️", "") == emoji) emoji = null;
+            List<TgReaction> now = null;
+            bool done = false;
+            await TgDo(async () => { now = await tg.React(m.ChatKey, m.Id, emoji); done = true; });
+            if (!done || tg != _tg) return;
+            if (now != null) TgReactionsChanged(m.ChatKey, m.Id, now);
+            Speech.Say(emoji == null ? S.TgReactionTakenBack : S.TgReacted(TgText.ReactionName(emoji)));
+        }
+
         async void TgBlockedList()
         {
             var tg = Connected();

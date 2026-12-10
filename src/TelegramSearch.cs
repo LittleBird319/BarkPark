@@ -23,7 +23,7 @@ namespace BarkPark
             foreach (var m in page.Messages)
             {
                 if (m.Peer != null) Remember(page.UserOrChat(m.Peer), TelegramMap.KeyOf(m.Peer));
-                if (m.From != null) Remember(page.UserOrChat(m.From), TelegramMap.KeyOf(m.From));
+                RememberWho(m, page.UserOrChat);
             }
             return page.Messages.Select(Map).Where(m => m != null).ToList();
         }

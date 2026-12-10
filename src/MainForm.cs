@@ -168,7 +168,7 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuRefresh, async () => await Fetch(_current), Keys.F5),
                 Item_(S.MenuOlder, FetchOlder, Keys.Control | Keys.O),
-                _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+A"), S.MenuAutoRead, AutoReads(_current)),
+                _autoReadItem = Checked(Item_(S.MenuAutoRead, ToggleAutoRead, Keys.None, "Ctrl+Shift+A"), S.MenuAutoRead, AutoReads(_current)),
                 _startItem = Checked(Item_(S.MenuClearStart, ToggleStartEmpty), S.MenuClearStart, StartsEmpty(_current)),
                 Item_(S.MenuDismiss, Dismiss, Keys.Control | Keys.W),
                 Item_(S.MenuMoveUp, () => MoveBuffer(-1), Keys.None, "Shift+Left"),
@@ -209,6 +209,9 @@ namespace BarkPark
                 Item_(S.MenuTgSignIn, TgSignIn),
                 Item_(S.MenuTgChats, OpenChats, Keys.Control | Keys.Shift | Keys.T),
                 Item_(S.MenuTgWrite, () => TgWrite(false), Keys.None, "Ctrl+P"),
+                Item_(S.MenuTgEdit, TgEdit, Keys.None, "Ctrl+E"),
+                Item_(S.MenuTgForward, TgForward, Keys.None, "Ctrl+B"),
+                Item_(S.MenuTgReact, TgReact, Keys.None, "Ctrl+L"),
                 Item_(S.MenuTgMedia, TgPlay, Keys.None, "Ctrl+M"),
                 Item_(S.MenuTgPin, TgPin, Keys.Control | Keys.Shift | Keys.I),
                 Item_(S.MenuTgPinned, TgShowPinned, Keys.Control | Keys.Shift | Keys.L),
@@ -219,6 +222,7 @@ namespace BarkPark
                 Item_(S.MenuTgBlock, TgToggleBlock, Keys.None, "Ctrl+Shift+B"),
                 Item_(S.MenuTgBlocked, TgBlockedList, Keys.None, "Ctrl+Shift+U"),
                 Item_(S.MenuTgDeleteChat, TgDeleteChat, Keys.None, "Delete"),
+                Item_(S.MenuTgDeleteMessage, TgDeleteMessage, Keys.None, "Shift+Delete"),
                 Item_(S.MenuTgSignOut, TgSignOut));
 
             var help = Menu_(S.MenuHelp,
@@ -295,10 +299,12 @@ namespace BarkPark
                 if (keyData == Keys.Right) { Step(1); return true; }
                 if (keyData == Keys.Enter) { ReadSelected(); return true; }
                 if (keyData == Keys.Delete) { DeletePost(); return true; }
+                if (keyData == (Keys.Shift | Keys.Delete) && IsTelegram(_current)) { TgDeleteMessage(); return true; }
             }
             if (_list.Focused || _bufferList.Focused)
             {
-                if (keyData == (Keys.Control | Keys.A)) { ToggleAutoRead(); return true; }
+                // Ctrl+Shift+A, since screen readers say "select all" for Ctrl+A. Ctrl+A still works.
+                if (keyData == (Keys.Control | Keys.Shift | Keys.A) || keyData == (Keys.Control | Keys.A)) { ToggleAutoRead(); return true; }
                 if (keyData == (Keys.Control | Keys.Delete)) { ClearBuffer(); return true; }
                 if (keyData == (Keys.Shift | Keys.Left)) { MoveBuffer(-1); return true; }
                 if (keyData == (Keys.Shift | Keys.Right)) { MoveBuffer(1); return true; }
