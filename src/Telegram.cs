@@ -542,8 +542,20 @@ namespace BarkPark
         }
 
         /// <summary>Telegram's short error names, in words.</summary>
+        /// <summary>
+        /// True for the rare failure of the handshake that sets up the secret key with a Telegram server
+        /// (such as "setClientDHparamsAnswer.new_nonce_hashN mismatch"). Starting again with a new connection works.
+        /// </summary>
+        public static bool HandshakeGlitch(Exception ex)
+        {
+            while (ex is AggregateException && ex.InnerException != null) ex = ex.InnerException;
+            return ex is WTelegram.WTException && !(ex is RpcException)
+                && (ex.Message.Contains("mismatch") || ex.Message.Contains("dh_gen"));
+        }
+
         public static string Explain(Exception ex)
         {
+            if (HandshakeGlitch(ex)) return S.TgHandshake;
             var rpc = ex as RpcException;
             if (rpc == null) return ex.Message;
             if (rpc.Message.StartsWith("FLOOD_WAIT")) return S.TgWait(rpc.X);

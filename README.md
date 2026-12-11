@@ -7,7 +7,37 @@ A Mastodon client for Windows, made to work for everyone: screen reader users an
 Get the installer from the [latest release](https://github.com/LittleBird319/BarkPark/releases/latest): the file ending in `.exe`.
 It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".
 
+## Telegram guide
+
+Bark Park can use Telegram as well as Mastodon. You need a Telegram account first, made in the official Telegram app on your phone.
+
+### Signing in
+
+1. In the main window, open the Telegram menu (Alt, then the Telegram menu) and choose "Sign in to Telegram".
+2. Type your phone number, starting with + and the country code, such as +1 for the US and Canada. Then press Continue.
+3. Telegram sends you a code, usually as a message inside your Telegram app (not always as a text message). Type it and press Continue.
+4. If you've turned on two-step verification in Telegram, Bark Park asks for that password too.
+
+That's all. You only do this once: Bark Park remembers the sign-in on this computer. To sign out, choose "Sign out of Telegram" in the Telegram menu. Bark Park also appears under Devices in your Telegram app, where you can remove it.
+
+Problems: "That code isn't right" means a typing mistake; "That code has run out" means start again for a new code. If Telegram says to wait, it has had too many tries from your number, so wait as long as it says.
+
+Building Bark Park yourself from this source? Your build asks for an api_id and api_hash as well. Get your own at my.telegram.org (API development tools), or put them in telegram-app.txt beside build.ps1 (api_id on line 1, api_hash on line 2) so your build asks only for the phone number.
+
+### Getting around
+
+- Ctrl+Shift+T goes to your Telegram chats, and back to Mastodon. Left and Right move between Telegram buffers.
+- Enter opens a chat. Ctrl+P writes a message (Ctrl+Enter sends), Ctrl+R replies to the selected message, Ctrl+O loads older messages, Ctrl+U goes to the first unread.
+- Ctrl+F searches messages, or finds people and groups.
+- Ctrl+M plays or opens a voice message, picture, video or file; Enter plays voice messages right in the list. Ctrl+Shift+R records a voice message.
+- Ctrl+E edits your message, Ctrl+B forwards, Ctrl+L reacts, Ctrl+T goes to the message a reply answers, Ctrl+I tells you about a person, Ctrl+V votes in a poll.
+- Ctrl+Shift+M mutes a chat, Ctrl+Shift+I pins, Ctrl+Shift+L lists pins, Ctrl+Shift+N makes a group, Ctrl+Shift+G manages a group's members.
+- Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
+- Everything is also in the Telegram menu, and each version below says more.
+
 ## Version 3.8
+- Ctrl+A selects all the words when you're reading a post or message (after pressing Enter on it), so Ctrl+C copies the whole thing. It works in the writing windows and other text boxes too. In the list, Ctrl+A still turns auto-read on or off.
+- Telegram sign-in now asks only for your phone number. Before, it asked for an api_id and api_hash, which people shouldn't need. If you're already signed in, nothing changes. See the Telegram guide above.
 
 - Telegram replies say who they answer: "Sam, replying to Ann: Me too", or "replying to you". The full message says what was said. Ctrl+T goes to the message a reply answers, loading older messages if needed.
 - Telegram: Ctrl+Shift+M mutes the chat for 1 hour, 8 hours, 2 days or until you unmute it, or unmutes it. Muted chats make no sound except when someone mentions or replies to you; a mute for a while ends by itself.

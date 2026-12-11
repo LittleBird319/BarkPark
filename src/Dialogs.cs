@@ -27,6 +27,14 @@ namespace BarkPark
             Controls.Add(Body);
         }
 
+        /// <summary>A multiline text box ignores Ctrl+A by itself, so every window makes it select all, to copy.</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            var box = ActiveControl as TextBox;
+            if (keyData == (Keys.Control | Keys.A) && box != null && box.Multiline) { box.SelectAll(); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         protected T Add<T>(T c, string label = null) where T : Control
         {
             if (label != null)

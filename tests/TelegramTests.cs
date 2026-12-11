@@ -29,6 +29,13 @@ static partial class Tests
         var news = new Channel { id = 11, title = "News", flags = Channel.Flags.broadcast };
         var big = new Channel { id = 12, title = "Big group", flags = Channel.Flags.megagroup };
 
+        var glitch = new WTelegram.WTException("setClientDHparamsAnswer.new_nonce_hashN mismatch");
+        Check(TelegramService.HandshakeGlitch(glitch), "a failed key handshake is started again");
+        Check(TelegramService.HandshakeGlitch(new AggregateException(glitch)), "even when wrapped");
+        Check(TelegramService.Explain(glitch) == S.TgHandshake, "and explained in plain words if it keeps failing");
+        Check(!TelegramService.HandshakeGlitch(new RpcException(400, "PHONE_NUMBER_INVALID")), "Telegram's own answers are not retried");
+        Check(!TelegramService.HandshakeGlitch(new Exception("mismatch")), "nor other problems");
+
         Check(TelegramMap.Shown(sam) && TelegramMap.Shown(dogs) && TelegramMap.Shown(big), "people and groups are shown");
         Check(TelegramMap.Shown(news), "channels are shown, with their sponsored messages");
         Check(!TelegramMap.Shown(new Channel { id = 13, title = "Gone", flags = Channel.Flags.broadcast | Channel.Flags.left }), "but not channels you left");

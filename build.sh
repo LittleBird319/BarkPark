@@ -10,6 +10,14 @@ REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/
 mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Emoji.cs src/MediaFiles.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Item.cs src/Filters.cs src/Timeline.cs src/TelegramData.cs src/TelegramMap.cs src/Telegram.cs tests/TelegramTests.cs tests/Tests.cs
 cp lib/*.dll build/
 mono build/tests.exe
+# Bark Park's own Telegram api_id and api_hash (telegram-app.txt: id on line 1, hash on line 2; git ignores it).
+# Without it, the sign-in asks people for their own.
+KEY_ID=0; KEY_HASH=""
+if [ -f telegram-app.txt ]; then
+  KEY_ID=$(grep -v '^[[:space:]]*$' telegram-app.txt | sed -n 1p | tr -d '[:space:]')
+  KEY_HASH=$(grep -v '^[[:space:]]*$' telegram-app.txt | sed -n 2p | tr -d '[:space:]' | tr 'A-F' 'a-f')
+fi
+printf '// Made by build.sh from telegram-app.txt. Not kept in git.\nnamespace BarkPark { static class TelegramAppKey { public const int Id = %s; public const string Hash = "%s"; } }\n' "$KEY_ID" "$KEY_HASH" > src/TelegramAppKey.g.cs
 mcs -target:winexe -langversion:7 -optimize+ -win32icon:src/BarkPark.ico $REFS -r:$R/System.Windows.Forms.dll -r:$R/System.Drawing.dll -r:$R/Accessibility.dll \
   -out:"build/Bark Park.exe" src/*.cs
 cp src/App.config "build/Bark Park.exe.config"

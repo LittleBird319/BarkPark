@@ -436,6 +436,7 @@ namespace BarkPark
             "Left and Right arrows: change buffers\r\n" +
             "Enter: read the full post\r\n" +
             "Escape: go back to the list\r\n" +
+            "Control+A, in the full post: select all of it, to copy with Control+C. Works in any text box in Bark Park's windows too\r\n" +
             "Control+M: play or view attachments\r\n" +
             "Control+Shift+S: settings\r\n" +
             "Control+Enter: open in your web browser\r\n" +
@@ -763,6 +764,7 @@ namespace BarkPark
         public const string MenuTgWrite = "&Write a message...";
         public const string TgSignInTitle = "Sign in to Telegram";
         public const string TgIntro = "Bark Park uses the Telegram API. Type the two values from my.telegram.org, and your phone number. They are kept only on this computer.";
+        public const string TgIntroPhone = "Type the phone number of your Telegram account. Telegram then sends you a code, usually inside your Telegram app. Your sign-in is kept only on this computer.";
         public const string TgIdLabel = "api_&id (a number):";
         public const string TgHashLabel = "api_&hash (32 letters and numbers):";
         public const string TgShowHash = "&Show the api_hash";
@@ -789,6 +791,7 @@ namespace BarkPark
         public const string TgLost = "Lost the connection to Telegram. Trying again shortly.";
         public static string TgWait(int seconds) { return "Telegram says to wait " + TgText.Duration(seconds) + " before trying again."; }
         public const string TgBadId = "Telegram doesn't accept that api_id and api_hash.";
+        public const string TgHandshake = "Bark Park couldn't set up a secure connection with Telegram. Please try again in a moment.";
         public const string TgBadPhone = "Telegram doesn't accept that phone number.";
         public const string TgBadCode = "That code isn't right.";
         public const string TgOldCode = "That code has run out. Start again to get a new one.";

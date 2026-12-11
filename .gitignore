@@ -428,3 +428,7 @@ FodyWeavers.xsd
 # Bark Park build output
 build/
 dist/
+
+# Bark Park's own Telegram api_id and api_hash, and the file build.ps1 makes from them
+telegram-app.txt
+src/TelegramAppKey.g.cs

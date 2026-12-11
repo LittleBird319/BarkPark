@@ -29,8 +29,20 @@ Copy-Item src\App.config build\tests.exe.config
 Push-Location build; & "$mono\bin\mono.exe" tests.exe; $t = $LASTEXITCODE; Pop-Location
 if ($t) { throw "tests failed" }
 
+# Bark Park's own Telegram api_id and api_hash, so people only type their phone number to sign in.
+# They live in telegram-app.txt beside this script (line 1 the api_id, line 2 the api_hash, from my.telegram.org),
+# which git ignores so they stay out of the public source. Without it, the sign-in asks for your own.
+$keyId = 0; $keyHash = ''
+if (Test-Path telegram-app.txt) {
+  $k = @(Get-Content telegram-app.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  if ($k.Count -ge 2 -and $k[0] -match '^\d+$' -and $k[1] -match '^[0-9a-fA-F]{32}$') { $keyId = [int]$k[0]; $keyHash = $k[1].ToLowerInvariant() }
+  else { throw "telegram-app.txt should have the api_id on line 1 and the 32-character api_hash on line 2" }
+} else { Write-Warning "No telegram-app.txt: this build asks people for their own api_id and api_hash." }
+$keyCs = "// Made by build.ps1 from telegram-app.txt. Not kept in git.`nnamespace BarkPark { static class TelegramAppKey { public const int Id = $keyId; public const string Hash = `"$keyHash`"; } }`n"
+[IO.File]::WriteAllText("$Repo\src\TelegramAppKey.g.cs", $keyCs)
+
 # The app.
-$app = Get-ChildItem src\*.cs | ForEach-Object { 'src\' + $_.Name }
+$app =Get-ChildItem src\*.cs | ForEach-Object { 'src\' + $_.Name }
 & $mcs -target:winexe -langversion:7 -optimize+ -win32icon:src\BarkPark.ico @refs "-r:$R\System.Windows.Forms.dll" "-r:$R\System.Drawing.dll" "-r:$R\Accessibility.dll" '-out:build\Bark Park.exe' @app
 if ($LASTEXITCODE) { throw "app did not compile" }
 Remove-Item build\tests.exe, build\tests.exe.config

@@ -317,6 +317,8 @@ namespace BarkPark
                 if (keyData == (Keys.Shift | Keys.Left)) { MoveBuffer(-1); return true; }
                 if (keyData == (Keys.Shift | Keys.Right)) { MoveBuffer(1); return true; }
             }
+            // A multiline text box ignores Ctrl+A by itself. In the post's text, it selects all of it, to copy.
+            if (keyData == (Keys.Control | Keys.A) && _full.Focused) { _full.SelectAll(); return true; }
             if (keyData == (Keys.Control | Keys.Enter) && (_list.Focused || _full.Focused)) { OpenInBrowser(); return true; }
             if (keyData == Keys.Escape && (_full.Focused || _bufferList.Focused)) { _list.Focus(); return true; }
             return base.ProcessCmdKey(ref msg, keyData);

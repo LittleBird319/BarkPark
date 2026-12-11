@@ -65,13 +65,22 @@ namespace BarkPark
         /// <summary>The signed-in connection, if it worked.</summary>
         public TelegramService Service { get; private set; }
 
-        public TgSignInDialog(Action<TelegramAccount> save) : base(S.TgSignInTitle, 520, 360)
+        /// <summary>
+        /// True when this build carries Bark Park's own api_id and api_hash, so people only type their phone number.
+        /// Builds without one (from the public source) ask for your own, from my.telegram.org.
+        /// </summary>
+        static bool BuiltIn { get { return TelegramAppKey.Id > 0 && TelegramAppKey.Hash.Length == 32; } }
+
+        public TgSignInDialog(Action<TelegramAccount> save) : base(S.TgSignInTitle, 520, BuiltIn ? 220 : 360)
         {
             _save = save;
-            Body.Controls.Add(new Label { Text = S.TgIntro, AutoSize = true, MaximumSize = new System.Drawing.Size(480, 0) });
-            Add(_id, S.TgIdLabel);
-            Add(_hash, S.TgHashLabel);
-            Add(_show);
+            Body.Controls.Add(new Label { Text = BuiltIn ? S.TgIntroPhone : S.TgIntro, AutoSize = true, MaximumSize = new System.Drawing.Size(480, 0) });
+            if (!BuiltIn)
+            {
+                Add(_id, S.TgIdLabel);
+                Add(_hash, S.TgHashLabel);
+                Add(_show);
+            }
             Add(_phone, S.TgPhoneLabel);
             _show.CheckedChanged += (s, e) => _hash.UseSystemPasswordChar = !_show.Checked;
             _go = Button(S.TgContinue, (s, e) => Go());
@@ -84,11 +93,14 @@ namespace BarkPark
         async void Go()
         {
             if (_busy) return;
-            int id;
-            var hash = _hash.Text.Trim();
+            int id = TelegramAppKey.Id;
+            var hash = BuiltIn ? TelegramAppKey.Hash : _hash.Text.Trim();
             var phone = new string(_phone.Text.Where(c => char.IsDigit(c) || c == '+').ToArray());
-            if (!int.TryParse(_id.Text.Trim(), out id) || id <= 0) { Problem(S.TgNeedId, _id); return; }
-            if (hash.Length != 32 || !hash.All(Uri.IsHexDigit)) { Problem(S.TgNeedHash, _hash); return; }
+            if (!BuiltIn)
+            {
+                if (!int.TryParse(_id.Text.Trim(), out id) || id <= 0) { Problem(S.TgNeedId, _id); return; }
+                if (hash.Length != 32 || !hash.All(Uri.IsHexDigit)) { Problem(S.TgNeedHash, _hash); return; }
+            }
             if (!phone.StartsWith("+") || phone.Length < 8) { Problem(S.TgNeedPhone, _phone); return; }
             _busy = true;
             _go.Enabled = false;
@@ -99,8 +111,19 @@ namespace BarkPark
             TelegramService service = null;
             try
             {
-                service = new TelegramService(account, a => { if (worked) _save(a); });
-                var next = await service.SignIn(phone);
+                string next;
+                for (int attempt = 1; ; attempt++)
+                {
+                    service = new TelegramService(account, a => { if (worked) _save(a); });
+                    try { next = await service.SignIn(phone); break; }
+                    // The handshake with a Telegram server very occasionally fails its own check: start again quietly.
+                    catch (Exception ex) when (attempt < 3 && TelegramService.HandshakeGlitch(ex))
+                    {
+                        service.Dispose();
+                        service = null;
+                        account.Session = null;
+                    }
+                }
                 for (int tries = 0; next != null && tries < 6; tries++)
                 {
                     if (next == "name") { MessageBox.Show(this, S.TgNoAccount, Text); return; }
