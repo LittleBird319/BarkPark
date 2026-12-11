@@ -97,7 +97,7 @@ namespace BarkPark
         {
             using (var d = new SignInDialog())
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                 _signIn = d.Result;
             }
             try { Storage.Save(_signIn); }
@@ -539,10 +539,11 @@ namespace BarkPark
         {
             var size = _settings.TextSize;
             using (var d = new SettingsDialog(_settings))
-                if (d.ShowDialog(this) != DialogResult.OK)
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK)
                 {
                     // Filters and sounds are their own windows: what you changed there stays.
                     SaveSettings();
+                    ApplyKeys(false);
                     Redraw();
                     return;
                 }
@@ -553,6 +554,7 @@ namespace BarkPark
             Look.Theme(this);
             if (!_settings.Resume) { _settings.Places = null; _settings.LastBuffer = null; }
             SaveSettings();
+            ApplyKeys(false);
             int at = _list.SelectedIndex;
             var was = _list.SelectedItem as Item;
             Retitle();
@@ -676,7 +678,7 @@ namespace BarkPark
 
         void EditFilters()
         {
-            using (var d = new FiltersDialog(_settings)) d.ShowDialog(this);
+            using (var d = new FiltersDialog(_settings)) d.ShowDialog(DialogOwner);
             SaveSettings();
             Redraw();
         }

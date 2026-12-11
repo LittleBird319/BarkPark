@@ -20,7 +20,7 @@ $refs = @('-nostdlib', "-r:$R\mscorlib.dll", "-r:$R\System.dll", "-r:$R\System.C
   "-r:$R\Facades\netstandard.dll", '-r:lib\WTelegramClient.dll', '-r:lib\Concentus.dll', '-r:lib\Concentus.Oggfile.dll')
 
 # Tests: the parts that don't need a window.
-$testSrc = 'Strings','Emoji','MediaFiles','Model','PostText','Mastodon','BrowserAnswer','Item','Filters','Timeline','TelegramData','TelegramMap','Telegram' | ForEach-Object { "src\$_.cs" }
+$testSrc = 'Strings','Emoji','MediaFiles','HotkeyText','Model','PostText','Mastodon','BrowserAnswer','Item','Filters','Timeline','TelegramData','TelegramMap','Telegram' | ForEach-Object { "src\$_.cs" }
 & $mcs -langversion:7 @refs -out:build\tests.exe @testSrc tests\TelegramTests.cs tests\Tests.cs
 if ($LASTEXITCODE) { throw "tests did not compile" }
 Copy-Item lib\*.dll build\

@@ -1,0 +1,201 @@
+// Bark Park - the window that can be hidden: the tray icon, showing and hiding, and the keys that work in any program.
+
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace BarkPark
+{
+    partial class MainForm
+    {
+        NotifyIcon _tray;
+        GlobalKeys _keys;
+        RegisteredWaitHandle _secondStart;
+        bool _quitting, _started, _inKey;
+
+        /// <summary>Where windows of Bark Park's own go: over the main window, or on their own when it is hidden.</summary>
+        IWin32Window DialogOwner { get { return Visible && WindowState != FormWindowState.Minimized ? this : null; } }
+
+        void SetUpWindowing()
+        {
+            Speech.IsHidden = () => IsDisposed || !Visible || WindowState == FormWindowState.Minimized;
+            try
+            {
+                Icon icon = null;
+                try { icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+                var menu = new ContextMenuStrip();
+                menu.Items.Add(S.TrayShow, null, (s, e) => ShowWindow());
+                menu.Items.Add(S.TrayNewPost, null, (s, e) => Key("newpost"));
+                menu.Items.Add(S.TrayExit, null, (s, e) => Quit());
+                _tray = new NotifyIcon { Text = S.AppName, Icon = icon ?? SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
+                _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
+            }
+            catch (Exception) { _tray = null; }
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                try
+                {
+                    _keys = new GlobalKeys();
+                    _keys.Pressed += Key;
+                }
+                catch (Exception) { _keys = null; }
+            }
+            // Starting Bark Park a second time shows the one that is already running.
+            if (Program.ShowSignal != null)
+                _secondStart = ThreadPool.RegisterWaitForSingleObject(Program.ShowSignal, (state, timedOut) =>
+                {
+                    try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)ShowWindow); } catch (Exception) { }
+                }, null, -1, false);
+            FormClosed += (s, e) =>
+            {
+                if (_secondStart != null) _secondStart.Unregister(null);
+                if (_keys != null) _keys.Dispose();
+                if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+                // The program has no main window to end it, so ending Bark Park ends it here.
+                Application.ExitThread();
+            };
+        }
+
+        /// <summary>
+        /// Opens Bark Park. The window is not shown, unless it was asked to stay open: the program runs without a main window,
+        /// so there is nothing to flash on the screen before it hides.
+        /// </summary>
+        internal void Prepare()
+        {
+            // Everything that speaks needs its window handle, even with nothing to see.
+            if (!IsHandleCreated) CreateHandle();
+            foreach (var c in new Control[] { _status, _list, _bufferList, _full }) { var handle = c.Handle; }
+            if (_settings.KeepWindowOpen) { Show(); return; }
+            BeginInvoke((Action)(() => { StartOnce(); SayRunning(); }));
+        }
+
+        void StartOnce()
+        {
+            if (_started) return;
+            _started = true;
+            Start(this, EventArgs.Empty);
+        }
+
+        void SayRunning()
+        {
+            var keys = HotkeyText.Spoken(HotkeyText.Current(_settings, "showhide"));
+            if (_settings.NoGlobalKeys || keys == "") return;
+            Speech.Say(S.RunningHidden(keys));
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // The close button puts Bark Park away instead of ending it. Exit (in the Account menu or on the tray icon) ends it.
+            if (!_quitting && e.CloseReason == CloseReason.UserClosing && !_settings.KeepWindowOpen)
+            {
+                e.Cancel = true;
+                HideWindow();
+                Speech.Say(S.WindowHidden);
+                return;
+            }
+            base.OnFormClosing(e);
+        }
+
+        void Quit()
+        {
+            _quitting = true;
+            Close();
+        }
+
+        void ShowWindow()
+        {
+            if (IsDisposed) return;
+            if (!Visible) Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = _settings.TextSize > 0 ? FormWindowState.Maximized : FormWindowState.Normal;
+            Activate();
+            Foreground.Take(Handle);
+            if (Foreground.IsFree(this)) _list.Focus();
+        }
+
+        void HideWindow()
+        {
+            if (_settings.KeepWindowOpen) WindowState = FormWindowState.Minimized;
+            else Hide();
+        }
+
+        /// <summary>After the settings change: the keys are registered again, and Windows says which it refused.</summary>
+        void ApplyKeys(bool say)
+        {
+            if (_keys == null) return;
+            var failed = _keys.Apply(_settings);
+            if (failed.Count > 0) MessageBox.Show(DialogOwner, S.KeysRefused(failed.Select(S.HkName).ToList()), S.AppName);
+            else if (say) Speech.Say(S.KeysReady);
+        }
+
+        /// <summary>The window for choosing the keys that work in any program (Options menu, and Settings).</summary>
+        void ChooseKeys()
+        {
+            using (var d = new HotkeysDialog(_settings))
+            {
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
+                _settings.Hotkeys = d.Result;
+            }
+            SaveSettings();
+            ApplyKeys(true);
+        }
+
+        // ---- the keys ----
+
+        void Key(string action)
+        {
+            if (IsDisposed) return;
+            // Another window of Bark Park is open (the writing window, say): it comes first.
+            if (_inKey || !Foreground.IsFree(this)) { Speech.Hot = true; try { Speech.Say(S.HkBusy); } finally { Speech.Hot = false; } return; }
+            _inKey = true;
+            Speech.Hot = true;
+            try
+            {
+                switch (action)
+                {
+                    case "showhide":
+                        if (Visible && WindowState != FormWindowState.Minimized && ContainsFocus) HideWindow(); else ShowWindow();
+                        break;
+                    case "nextpost": MovePost(1); break;
+                    case "prevpost": MovePost(-1); break;
+                    case "nextbuffer": MoveBuffer_(1); break;
+                    case "prevbuffer": MoveBuffer_(-1); break;
+                    case "newpost": Write(false); break;
+                    case "reply": Write(true); break;
+                }
+            }
+            catch (Exception ex) { Failed(ex); }
+            finally { Speech.Hot = false; _inKey = false; }
+        }
+
+        /// <summary>Down or up the list from wherever you are, saying the post.</summary>
+        void MovePost(int by)
+        {
+            int count = _list.Items.Count;
+            if (count == 0) { Speech.Say(_signIn == null && !IsTelegram(_current) ? S.NotSignedIn : S.NothingHere); return; }
+            int at = _list.SelectedIndex;
+            int to = at < 0 ? (by > 0 ? 0 : count - 1) : at + by;
+            if (to < 0) { Speech.Say(S.HkTop); return; }
+            if (to >= count) { Speech.Say(S.HkEnd); return; }
+            _list.SelectedIndex = to;
+            var item = _list.SelectedItem as Item;
+            if (item != null) Speech.Say(item.Line(DateTime.UtcNow));
+        }
+
+        void MoveBuffer_(int by)
+        {
+            if (Side.Count == 0) { Speech.Say(S.NothingHere); return; }
+            Step(by);
+        }
+
+        /// <summary>A new post or a reply, from any program. When it is done you are back where you were.</summary>
+        void Write(bool reply)
+        {
+            var before = Foreground.Current();
+            bool away = !Visible || WindowState == FormWindowState.Minimized || !ContainsFocus;
+            try { if (reply) Reply(); else NewPost(); }
+            finally { if (away) Foreground.Restore(before); }
+        }
+    }
+}

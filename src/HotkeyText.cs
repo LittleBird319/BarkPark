@@ -1,0 +1,122 @@
+// Bark Park - the keys that work in any program: how they are written down, read back, and said aloud.
+// A key is written like "Win+Ctrl+Alt+B". No window is needed here, so the tests can check it.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace BarkPark
+{
+    static class HotkeyText
+    {
+        // The numbers Windows' RegisterHotKey wants.
+        public const int Alt = 1, Control = 2, Shift = 4, Win = 8;
+
+        /// <summary>Everything the keys can do, in the order they are listed.</summary>
+        public static readonly string[] Actions = { "showhide", "nextpost", "prevpost", "nextbuffer", "prevbuffer", "newpost", "reply" };
+
+        static readonly Dictionary<string, int> Codes = MakeCodes();
+
+        static Dictionary<string, int> MakeCodes()
+        {
+            var c = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (char ch = 'A'; ch <= 'Z'; ch++) c[ch.ToString()] = ch;
+            for (char ch = '0'; ch <= '9'; ch++) c[ch.ToString()] = ch;
+            for (int i = 1; i <= 12; i++) c["F" + i] = 0x6F + i;
+            c["Up"] = 0x26; c["Down"] = 0x28; c["Left"] = 0x25; c["Right"] = 0x27;
+            c["Home"] = 0x24; c["End"] = 0x23; c["PageUp"] = 0x21; c["PageDown"] = 0x22;
+            c["Insert"] = 0x2D; c["Delete"] = 0x2E; c["Space"] = 0x20; c["Enter"] = 0x0D;
+            return c;
+        }
+
+        /// <summary>The keys to choose from, in the order they are listed.</summary>
+        public static readonly string[] KeyNames =
+            Enumerable.Range('A', 26).Select(c => ((char)c).ToString())
+            .Concat(Enumerable.Range('0', 10).Select(c => ((char)c).ToString()))
+            .Concat(Enumerable.Range(1, 12).Select(i => "F" + i))
+            .Concat(new[] { "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Insert", "Delete", "Space", "Enter" })
+            .ToArray();
+
+        /// <summary>The words for a key: "Up" is "Up arrow".</summary>
+        public static string KeyLabel(string key)
+        {
+            switch (key)
+            {
+                case "Up": return "Up arrow";
+                case "Down": return "Down arrow";
+                case "Left": return "Left arrow";
+                case "Right": return "Right arrow";
+                case "PageUp": return "Page Up";
+                case "PageDown": return "Page Down";
+                default: return key;
+            }
+        }
+
+        public static string Default(string action)
+        {
+            string key;
+            switch (action)
+            {
+                case "showhide": key = "B"; break;
+                case "nextpost": key = "Down"; break;
+                case "prevpost": key = "Up"; break;
+                case "nextbuffer": key = "Right"; break;
+                case "prevbuffer": key = "Left"; break;
+                case "newpost": key = "N"; break;
+                case "reply": key = "R"; break;
+                default: return "";
+            }
+            // Windows+Control+Alt, because Windows keeps most other Windows-key combinations for itself.
+            return "Win+Ctrl+Alt+" + key;
+        }
+
+        /// <summary>What is set for an action: the standard keys unless changed. Empty means turned off.</summary>
+        public static string Current(Settings s, string action)
+        {
+            var mine = s == null || s.Hotkeys == null ? null : s.Hotkeys.FirstOrDefault(h => h.Action == action);
+            return mine == null ? Default(action) : (mine.Keys ?? "");
+        }
+
+        /// <summary>Reads "Win+Ctrl+Alt+B". Needs at least one of Windows, Control, Alt or Shift, so a plain key is never taken over.</summary>
+        public static bool TryParse(string text, out int mods, out int vk)
+        {
+            mods = 0; vk = 0;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            var parts = text.Split('+').Select(p => p.Trim()).ToArray();
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                switch (parts[i].ToLowerInvariant())
+                {
+                    case "win": case "windows": mods |= Win; break;
+                    case "ctrl": case "control": mods |= Control; break;
+                    case "alt": mods |= Alt; break;
+                    case "shift": mods |= Shift; break;
+                    default: return false;
+                }
+            }
+            return mods != 0 && Codes.TryGetValue(parts[parts.Length - 1], out vk);
+        }
+
+        public static string Make(int mods, string key)
+        {
+            return ((mods & Win) != 0 ? "Win+" : "") + ((mods & Control) != 0 ? "Ctrl+" : "")
+                 + ((mods & Alt) != 0 ? "Alt+" : "") + ((mods & Shift) != 0 ? "Shift+" : "") + key;
+        }
+
+        /// <summary>For speaking: "Windows plus Control plus Alt plus Up arrow".</summary>
+        public static string Spoken(string text)
+        {
+            int mods, vk;
+            if (!TryParse(text, out mods, out vk)) return "";
+            var key = text.Split('+').Last().Trim();
+            var name = KeyNames.FirstOrDefault(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) ?? key;
+            var words = new List<string>();
+            if ((mods & Win) != 0) words.Add("Windows");
+            if ((mods & Control) != 0) words.Add("Control");
+            if ((mods & Alt) != 0) words.Add("Alt");
+            if ((mods & Shift) != 0) words.Add("Shift");
+            words.Add(KeyLabel(name));
+            return string.Join(" plus ", words);
+        }
+    }
+}

@@ -67,6 +67,7 @@ namespace BarkPark
             Look.Theme(this);
             if (_settings.TextSize > 0) WindowState = FormWindowState.Maximized;
             Speech.Attach(_status);
+            SetUpWindowing();
 
             Pictures.Start();
             Pictures.Arrived += () => _list.Invalidate();
@@ -82,7 +83,7 @@ namespace BarkPark
                 if (!_showing && _bufferList.SelectedIndex >= 0 && _bufferList.SelectedIndex < side.Count) Switch(side[_bufferList.SelectedIndex], false);
             };
             _timer.Tick += async (s, e) => await CheckForNew();
-            Shown += Start;
+            Shown += (s, e) => StartOnce();
             FormClosing += (s, e) => RememberPlaces();
         }
 
@@ -125,7 +126,7 @@ namespace BarkPark
                 Item_(S.MenuSignIn, DoSignIn, Keys.Control | Keys.N),
                 Item_(S.MenuProfile, EditProfile),
                 Item_(S.MenuSignOut, DoSignOut),
-                Item_(S.MenuExit, Close));
+                Item_(S.MenuExit, Quit));
             var post = Menu_(S.MenuPost,
                 Item_(S.MenuNew, NewPost, Keys.Control | Keys.P),
                 Item_(S.MenuReply, Reply, Keys.Control | Keys.R),
@@ -199,12 +200,15 @@ namespace BarkPark
                 Switch_(S.MenuAutoFetch, !_settings.NoAutoFetch, on => _settings.NoAutoFetch = !on),
                 Switch_(S.MenuFun, _settings.Fun, on => { _settings.Fun = on; S.Fun = on; Retitle(); }),
                 Switch_(S.MenuSounds, !_settings.NoSounds, on => _settings.NoSounds = !on),
-                Item_(S.MenuChooseSounds, () => { using (var d = new SoundsDialog(_settings)) d.ShowDialog(this); SaveSettings(); }),
+                Item_(S.MenuChooseSounds, () => { using (var d = new SoundsDialog(_settings)) d.ShowDialog(DialogOwner); SaveSettings(); }),
                 Item_(S.MenuSoundFolder, OpenSoundFolder),
                 Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; Redraw(); }),
                 Switch_(S.MenuInlinePictures, !_settings.NoInlinePictures, on => { _settings.NoInlinePictures = !on; Redraw(); }),
                 Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on),
-                Switch_(S.MenuStartWithWindows, StartWithWindows.On, on => StartWithWindows.Set(on)));
+                Switch_(S.MenuStartWithWindows, StartWithWindows.On, on => StartWithWindows.Set(on)),
+                Switch_(S.MenuKeepOpen, _settings.KeepWindowOpen, on => _settings.KeepWindowOpen = on),
+                Switch_(S.MenuGlobalKeys, !_settings.NoGlobalKeys, on => { _settings.NoGlobalKeys = !on; ApplyKeys(false); }),
+                Item_(S.MenuChooseKeys, ChooseKeys));
 
             var telegram = Menu_(S.MenuTelegram,
                 Item_(S.MenuTgSignIn, TgSignIn),

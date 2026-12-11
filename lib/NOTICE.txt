@@ -106,3 +106,10 @@ this license.
 warranties, guarantees or conditions. You may have additional consumer rights under your local laws which
 this license cannot change. To the extent permitted under your local laws, the contributors exclude the
 implied warranties of merchantability, fitness for a particular purpose and non-infringement.
+
+
+----------------------------------------
+nvdaControllerClient32.dll and nvdaControllerClient64.dll, used to speak to the NVDA screen reader
+when Bark Park's window is hidden - copyright NV Access Limited and contributors, GNU Lesser General
+Public License 2.1 - https://github.com/nvaccess/nvda (extras/controllerClient). Taken unchanged from the
+accessible_output2 package (MIT License, Tyler Spivey), which carries them for the same purpose.

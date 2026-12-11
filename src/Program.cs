@@ -12,12 +12,21 @@ namespace BarkPark
 {
     static class Program
     {
+        /// <summary>Set by a second copy of Bark Park, to ask the first to show its window.</summary>
+        internal static System.Threading.EventWaitHandle ShowSignal;
+        static System.Threading.Mutex _only;
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool SetProcessDPIAware();
 
         [STAThread]
         static void Main()
         {
+            // Only one Bark Park at a time: a second start just shows the first one's window.
+            bool first;
+            _only = new System.Threading.Mutex(true, @"Local\BarkParkOnlyOne", out first);
+            ShowSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\BarkParkShowWindow");
+            if (!first) { ShowSignal.Set(); return; }
             try { if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -32,7 +41,10 @@ namespace BarkPark
                 catch (Exception) { }
                 MessageBox.Show(S.Crash(e.Exception.Message), S.AppName);
             };
-            Application.Run(new MainForm());
+            // No main window is given to Run, so nothing is shown unless Bark Park asks for it.
+            var form = new MainForm();
+            form.Prepare();
+            Application.Run(new ApplicationContext());
         }
     }
 }

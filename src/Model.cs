@@ -302,6 +302,17 @@ namespace BarkPark
         [DataMember] public bool NoEmojis;
         [DataMember] public string LastBuffer;
         [DataMember] public List<SavedPlace> Places;
+        [DataMember] public bool KeepWindowOpen;   // false: Bark Park stays hidden until the show key (or the tray icon)
+        [DataMember] public bool NoGlobalKeys;     // false: the keys that work in any program are on
+        [DataMember] public List<HotkeyChoice> Hotkeys;   // only what was changed from the standard keys
+    }
+
+    /// <summary>One key for any program, as chosen: an empty Keys means the action's key is turned off.</summary>
+    [DataContract]
+    public class HotkeyChoice
+    {
+        [DataMember] public string Action;
+        [DataMember] public string Keys;
     }
 
     /// <summary>The row you were on in a buffer when Bark Park closed.</summary>

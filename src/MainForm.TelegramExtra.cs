@@ -119,7 +119,7 @@ namespace BarkPark
             List<int> choices;
             using (var d = new VoteDialog(m.Poll, Emoji.Clean(m.PollQuestion ?? "")))
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                 choices = d.Choices;
             }
             var options = choices.Where(i => m.PollOptions != null && i < m.PollOptions.Length).Select(i => m.PollOptions[i]).ToArray();
@@ -155,7 +155,7 @@ namespace BarkPark
                     var sent = await tg.SendVoice(key, ogg, seconds, reply && to != null ? to.Id : 0);
                     if (tg == _tg) Arrived(sent);
                 }))
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
             Sounds.Play("tgsent");
             Speech.Say(S.TgSent);
         }

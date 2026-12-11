@@ -101,7 +101,7 @@ namespace BarkPark
                     told = true;
                     try { await tg.MarkListened(m); } catch (Exception) { }
                 }))
-                    d.ShowDialog(this);
+                    d.ShowDialog(DialogOwner);
             }
             catch (Exception ex) { Failed(ex); }
         }
@@ -209,7 +209,7 @@ namespace BarkPark
                 List<string> chosen;
                 using (var d = new TgNewGroupDialog(people))
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                     name = d.GroupName;
                     chosen = d.People;
                 }
@@ -240,7 +240,7 @@ namespace BarkPark
                 string name;
                 using (var d = new TgGroupDialog(tg, chat.Key, chat.Title, info, who => BlockPerson(tg, who.Key, who.Name)))
                 {
-                    d.ShowDialog(this);
+                    d.ShowDialog(DialogOwner);
                     left = d.LeftGroup;
                     name = d.GroupName;
                 }
@@ -432,7 +432,7 @@ namespace BarkPark
                 if (now != null) TgEdited(now);
                 else TgChanged(m.ChatKey, m.Id, was => { var c = was.Copy(); c.Text = words; c.Edited = true; return c; });
             }, () => { }, m.Text, m.Media != null))
-                d.ShowDialog(this);
+                d.ShowDialog(DialogOwner);
             if (!edited) return;
             Sounds.Play("tgsent");
             Speech.Say(S.TgEditedNow);
@@ -514,7 +514,7 @@ namespace BarkPark
                 TgPerson who;
                 using (var d = new TgPersonDialog(S.TgBlockedTitle, people))
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK || d.Person == null) return;
+                    if (d.ShowDialog(DialogOwner) != DialogResult.OK || d.Person == null) return;
                     who = d.Person;
                 }
                 if (!Yes(S.TgUnblockQuestion(TgText.Name(who.Name)))) return;

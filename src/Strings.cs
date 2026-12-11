@@ -214,6 +214,9 @@ namespace BarkPark
         public const string MenuInlinePictures = "Pictures in the &list, under their posts";
         public const string MenuCheckAtStart = "Check for updates when Bar&k Park opens";
         public const string MenuStartWithWindows = "Start Bark Park with &Windows";
+        public const string MenuKeepOpen = "Keep the window &open";
+        public const string MenuGlobalKeys = "Keys that work in any &program";
+        public const string MenuChooseKeys = "Choose the keys for any p&rogram...";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";
         public const string MenuUpdate = "Check for &updates";
@@ -277,6 +280,49 @@ namespace BarkPark
         public const string NothingToPost = "Write something or attach a file first.";
         public const string Posting = "Posting.";
         public const string Posted = "Posted.";
+
+        // ---- hidden window and keys that work in any program ----
+        public const string TrayShow = "&Show Bark Park";
+        public const string TrayNewPost = "&New post";
+        public const string TrayExit = "E&xit";
+        public const string WindowHidden = "Bark Park is still running, hidden. Use its show key or the tray icon to bring it back.";
+        public static string RunningHidden(string showKey) { return "Bark Park is running. " + showKey + " shows its window."; }
+        public const string HkTitle = "Keys for any program";
+        public const string HkAction = "&What the key does";
+        public const string HkKey = "&Key";
+        public const string HkOff = "&Turn this key off";
+        public const string HkWin = "&Windows key";
+        public const string HkCtrl = "&Control";
+        public const string HkAlt = "&Alt";
+        public const string HkShift = "&Shift";
+        public const string HkReset = "&Standard keys";
+        public const string HkAll = "All the keys";
+        public const string HkOffWord = "off";
+        public const string HkBusy = "Finish with the open Bark Park window first.";
+        public const string HkTop = "Top of the list.";
+        public const string HkEnd = "End of the list.";
+        public const string KeysReady = "Keys saved.";
+        public static string HkName(string action)
+        {
+            switch (action)
+            {
+                case "showhide": return "Show or hide the Bark Park window";
+                case "nextpost": return "Next post";
+                case "prevpost": return "Previous post";
+                case "nextbuffer": return "Next buffer";
+                case "prevbuffer": return "Previous buffer";
+                case "newpost": return "Write a new post";
+                case "reply": return "Reply to the post";
+                default: return action;
+            }
+        }
+        public static string HkNeedModifier(string action) { return "Choose at least one of Windows, Control, Alt or Shift for \"" + HkName(action) + "\", so the key never gets in the way of typing."; }
+        public static string HkSame(string a, string b) { return "\"" + HkName(a) + "\" and \"" + HkName(b) + "\" have the same keys. Give each its own."; }
+        public static string KeysRefused(System.Collections.Generic.IList<string> names)
+        {
+            return (names.Count == 1 ? "This key is already used by Windows or another program, so it was not set: " : "These keys are already used by Windows or another program, so they were not set: ")
+                + string.Join("; ", names) + ". Choose other keys in Options, Choose the keys for any program.";
+        }
         public static string Characters(int n, int limit) { return n + " of " + Count(limit, "character", "characters"); }
 
         public const string BoostedNow = "Boosted.";
@@ -432,6 +478,12 @@ namespace BarkPark
         public const string NoDescription = "no description";
 
         public const string Keys =
+            "Keys that work in any program (Windows, Control and Alt together with the key; change them in Options)\r\n" +
+            "Windows+Control+Alt+B: show or hide the Bark Park window\r\n" +
+            "Windows+Control+Alt+Down and Up arrows: next and previous post, spoken without opening the window\r\n" +
+            "Windows+Control+Alt+Right and Left arrows: next and previous buffer\r\n" +
+            "Windows+Control+Alt+N: write a new post. Windows+Control+Alt+R: reply to the post you are on\r\n" +
+            "\r\n" +
             "Reading\r\n" +
             "Up and Down arrows: move through the buffer\r\n" +
             "Left and Right arrows: change buffers\r\n" +
@@ -556,6 +608,9 @@ namespace BarkPark
         public const string SetFun = "&Dog park words and pictures";
         public const string SetUpdates = "Look for a new &version when Bark Park opens";
         public const string SetStartWithWindows = "&Run Bark Park when you sign in to Windows";
+        public const string SetKeepOpen = "&Keep the window open (off: it stays hidden)";
+        public const string SetGlobalKeys = "Use the keys that work in &any program";
+        public const string SetChooseKeys = "Choose the &keys for any program...";
         public const string SettingsSaved = "Settings saved.";
         public const string PlaceNotFound = "The place where you left off is too far back to find, so this starts at the newest.";
 

@@ -35,6 +35,13 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.11
+- Bark Park now stays hidden when it opens, with a tray icon (by the clock). Chris Reagan asked for this. Press Windows+Control+Alt+B from any program to show or hide the window, or use the tray icon, or start Bark Park again. The close button hides the window instead of ending Bark Park: choose Exit in the Account menu, or on the tray icon, to end it. If you'd like the window open as before, turn on "Keep the Bark Park window open" in Settings (Control+Shift+S) or the Options menu.
+- Keys that work in any program, with the window hidden or not: Windows+Control+Alt plus Down arrow and Up arrow for the next and previous post (it is spoken), Right arrow and Left arrow for the next and previous buffer, N to write a new post and R to reply. The writing window comes to the front, and when you send or cancel you are back in the program you were in.
+- Change any of the keys, or turn one off, in Options, "Choose the keys for any program" (also in Settings). Each key is a list and tick boxes, so there's nothing to press. If Windows or another program already uses a key, Bark Park says which. "Keys that work in any program" in Options turns them all off.
+- While the window is hidden, Bark Park speaks straight to NVDA or JAWS. With another screen reader, it uses the Windows voice. NVDA's controller client files come with Bark Park (see "Other software notices").
+- Only one Bark Park runs at a time: starting a second shows the first.
+
 ## Version 3.10
 - Start with Windows: in the Options menu, "Start Bark Park with Windows" opens Bark Park when you sign in to Windows. It is also in Settings (Control+Shift+S). It is off unless you turn it on, and uninstalling Bark Park removes it.
 - Buffers set to start empty, such as Home: if nothing new has come in by the time you go to one (or when Bark Park opens on it), it shows the posts it put away, instead of being blank.

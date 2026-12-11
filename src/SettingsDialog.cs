@@ -10,7 +10,7 @@ namespace BarkPark
     {
         readonly List<Action> _save = new List<Action>();
 
-        public SettingsDialog(Settings s) : base(S.SettingsTitle, 480, 620)
+        public SettingsDialog(Settings s) : base(S.SettingsTitle, 480, 680)
         {
             Check(S.SetResume, s.Resume, v => s.Resume = v);
             Check(S.SetHideBoosts, s.HideBoosts, v => s.HideBoosts = v);
@@ -29,9 +29,12 @@ namespace BarkPark
             // Kept by Windows, not in the settings file: only changed if you changed it here.
             var starts = StartWithWindows.On;
             Check(S.SetStartWithWindows, starts, v => { if (v != starts) StartWithWindows.Set(v); });
-            // These two are windows of their own, and keep their changes even if you cancel here.
+            Check(S.SetKeepOpen, s.KeepWindowOpen, v => s.KeepWindowOpen = v);
+            Check(S.SetGlobalKeys, !s.NoGlobalKeys, v => s.NoGlobalKeys = !v);
+            // These are windows of their own, and keep their changes even if you cancel here.
             Buttons(Button(S.SetFilters, (o, e) => { using (var d = new FiltersDialog(s)) d.ShowDialog(this); Refresh_(s); }),
-                    Button(S.SetChooseSounds, (o, e) => { using (var d = new SoundsDialog(s)) d.ShowDialog(this); }));
+                    Button(S.SetChooseSounds, (o, e) => { using (var d = new SoundsDialog(s)) d.ShowDialog(this); }),
+                    Button(S.SetChooseKeys, (o, e) => { using (var d = new HotkeysDialog(s)) if (d.ShowDialog(this) == DialogResult.OK) s.Hotkeys = d.Result; }));
             var ok = Button("OK", (o, e) => { foreach (var save in _save) save(); }, DialogResult.OK);
             var cancel = Button(S.CancelButton, null, DialogResult.Cancel);
             Buttons(ok, cancel);

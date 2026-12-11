@@ -122,7 +122,7 @@ namespace BarkPark
             TelegramService tg;
             using (var d = new TgSignInDialog(Storage.SaveTelegram))
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                 tg = d.Service;
             }
             _tg = tg;
@@ -464,7 +464,7 @@ namespace BarkPark
                 if (tg == _tg) Arrived(sent);
             }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }, draft: draft, drafts: true))
             {
-                var answer = d.ShowDialog(this);
+                var answer = d.ShowDialog(DialogOwner);
                 unsent = d.Unsent;
                 if (answer == DialogResult.OK)
                 {

@@ -34,6 +34,30 @@ static partial class Tests
         Equal(null, Mastodon.ServerAddress("mastodon"), "no dot");
         Equal(null, Mastodon.ServerAddress(""), "empty");
 
+        // Keys that work in any program.
+        int hm, hv;
+        Check(HotkeyText.TryParse("Win+Ctrl+Alt+B", out hm, out hv) && hm == (HotkeyText.Win | HotkeyText.Control | HotkeyText.Alt) && hv == 'B', "hotkey parses");
+        Check(HotkeyText.TryParse(" windows + control + down ", out hm, out hv) && hm == (HotkeyText.Win | HotkeyText.Control) && hv == 0x28, "hotkey words and spaces");
+        Check(!HotkeyText.TryParse("B", out hm, out hv), "a plain key is never taken");
+        Check(!HotkeyText.TryParse("Ctrl+Nonsense", out hm, out hv) && !HotkeyText.TryParse("Banana+B", out hm, out hv) && !HotkeyText.TryParse("", out hm, out hv), "bad hotkeys refused");
+        Equal("Win+Ctrl+Shift+F5", HotkeyText.Make(HotkeyText.Win | HotkeyText.Control | HotkeyText.Shift, "F5"), "hotkey written");
+        Equal("Windows plus Control plus Alt plus Up arrow", HotkeyText.Spoken("Win+Ctrl+Alt+Up"), "hotkey spoken");
+        Equal("", HotkeyText.Spoken(""), "no key spoken");
+        var seenKeys = new HashSet<string>();
+        foreach (var action in HotkeyText.Actions)
+        {
+            Check(HotkeyText.TryParse(HotkeyText.Default(action), out hm, out hv), "standard key for " + action);
+            Check(seenKeys.Add(HotkeyText.Default(action)), "standard keys differ: " + action);
+        }
+        Check(HotkeyText.KeyNames.All(k => HotkeyText.TryParse("Ctrl+" + k, out hm, out hv)), "every listed key parses");
+        var kept = new Settings { Hotkeys = new List<HotkeyChoice> { new HotkeyChoice { Action = "reply", Keys = "Win+Ctrl+Alt+Y" }, new HotkeyChoice { Action = "newpost", Keys = "" } } };
+        Equal("Win+Ctrl+Alt+Y", HotkeyText.Current(kept, "reply"), "changed key kept");
+        Equal("", HotkeyText.Current(kept, "newpost"), "turned off stays off");
+        Equal(HotkeyText.Default("showhide"), HotkeyText.Current(kept, "showhide"), "unchanged key is standard");
+        Equal(HotkeyText.Default("showhide"), HotkeyText.Current(null, "showhide"), "no settings, standard keys");
+        Equal("This key is already used by Windows or another program, so it was not set: Next post. Choose other keys in Options, Choose the keys for any program.", S.KeysRefused(new[] { S.HkName("nextpost") }), "one key refused, singular");
+        Check(S.KeysRefused(new[] { "a", "b" }).StartsWith("These keys"), "two keys refused, plural");
+
         Equal("Hi & bye\nnext\nlast", PostText.FromHtml("<p>Hi &amp; <a href=\"x\"><span>bye</span></a><br />next</p><p>last</p>"), "html");
 
         var now = new DateTime(2026, 1, 10, 12, 0, 0, DateTimeKind.Utc);

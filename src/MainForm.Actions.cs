@@ -36,7 +36,7 @@ namespace BarkPark
         void Compose(string title, string replyTo, string start, string warning, string visibility, string quoteId = null)
         {
             using (var d = new ComposeDialog(_api, _limit, title, replyTo, start, warning, visibility) { QuoteId = quoteId })
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
             Sounds.Play("sent");
             Speech.Say(S.Posted);
         }
@@ -98,7 +98,7 @@ namespace BarkPark
                 List<int> choices;
                 using (var d = new VoteDialog(poll, question))
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                     choices = d.Choices;
                 }
                 poll = await api.Vote(poll.Id, choices);
@@ -147,7 +147,7 @@ namespace BarkPark
                 Status edited;
                 using (var d = new ComposeDialog(api, _limit, post, source))
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                     edited = d.Edited;
                 }
                 foreach (var item in _buffers.SelectMany(b => b.All))
@@ -249,7 +249,7 @@ namespace BarkPark
                     using (var d = new ComposeDialog(api, _limit, S.NewPostTitle, post.InReplyTo, text, source.SpoilerText, to))
                     {
                         d.Rescue(post, key);
-                        if (d.ShowDialog(this) != DialogResult.OK) return;
+                        if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                     }
                 }
                 Sounds.Play("sent");
@@ -627,7 +627,7 @@ namespace BarkPark
                 Account saved;
                 using (var d = new ProfileDialog(me))
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
                     Speech.Say(S.Saving);
                     saved = await api.UpdateProfile(d.DisplayName, d.Bio, d.Locked, d.Fields, d.Avatar, d.Header);
                 }
@@ -645,7 +645,7 @@ namespace BarkPark
             if (IsTelegram(_current)) { TgSearch(); return; }
             if (!Ready()) return;
             using (var d = new SearchDialog())
-                if (d.ShowDialog(this) == DialogResult.OK && d.Words.Length > 0)
+                if (d.ShowDialog(DialogOwner) == DialogResult.OK && d.Words.Length > 0)
                     Open("search:" + d.Kind + ":" + d.Words, S.SearchBuffer(d.Words));
         }
 
@@ -667,7 +667,7 @@ namespace BarkPark
                 }
             }
             catch (Exception) { }
-            try { using (var d = new MediaDialog(post.Attachments)) d.ShowDialog(this); }
+            try { using (var d = new MediaDialog(post.Attachments)) d.ShowDialog(DialogOwner); }
             catch (Exception ex) { Failed(ex); }
         }
 
@@ -725,7 +725,7 @@ namespace BarkPark
                 if (MessageBox.Show(this, S.UpdateQuestion(info.Version), S.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 Speech.Say(S.Downloading);
                 await Updater.Install(info);
-                Close();
+                Quit();
             }
             catch (Exception ex)
             {

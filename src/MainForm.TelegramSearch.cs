@@ -23,7 +23,7 @@ namespace BarkPark
             string words;
             using (var d = new TgSearchDialog(chat == null ? null : TgText.Name(chat.Title), inChat))
             {
-                if (d.ShowDialog(this) != DialogResult.OK || d.Words.Length == 0) return;
+                if (d.ShowDialog(DialogOwner) != DialogResult.OK || d.Words.Length == 0) return;
                 kind = d.Kind;
                 words = d.Words;
             }
