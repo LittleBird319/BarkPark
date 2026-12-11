@@ -203,7 +203,8 @@ namespace BarkPark
                 Item_(S.MenuSoundFolder, OpenSoundFolder),
                 Switch_(S.MenuPictures, !_settings.NoPictures, on => { _settings.NoPictures = !on; Redraw(); }),
                 Switch_(S.MenuInlinePictures, !_settings.NoInlinePictures, on => { _settings.NoInlinePictures = !on; Redraw(); }),
-                Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on));
+                Switch_(S.MenuCheckAtStart, !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on),
+                Switch_(S.MenuStartWithWindows, StartWithWindows.On, on => StartWithWindows.Set(on)));
 
             var telegram = Menu_(S.MenuTelegram,
                 Item_(S.MenuTgSignIn, TgSignIn),

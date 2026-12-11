@@ -86,6 +86,29 @@ static partial class Tests
         cleared.Merge(new List<Item> { item(1) }, false);
         cleared.Clear();
         Equal(1, cleared.Merge(new List<Item> { item(1), item(2) }, false).Count, "cleared things stay away, new ones arrive");
+
+        // A buffer that starts empty: the posts put away at start come back first when you load older ones,
+        // so there's no gap between the new posts and the server's older ones.
+        var empty = new Timeline("home", "Home");
+        empty.Merge(new List<Item> { item(30), item(29), item(28) }, true);
+        empty.StartEmpty();
+        empty.Merge(new List<Item> { item(32), item(31) }, false);
+        Equal("32,31", string.Join(",", empty.All.Select(i => i.Id)), "only new posts at first");
+        Equal(3, empty.LoadOlder(null).Result.Count, "older brings back what was put away");
+        Equal("32,31,30,29,28", string.Join(",", empty.All.Select(i => i.Id)), "in order, with no gap");
+        Equal(0, empty.LoadOlder(null).Result.Count, "then asks the server, and here there's no more");
+        empty.Clear();
+        Check(!empty.RefillIfEmpty(0), "a buffer you cleared yourself stays clear");
+        Equal(5, empty.LoadOlder(null).Result.Count, "cleared posts come back with older too");
+
+        var blank = new Timeline("home", "Home");
+        blank.Merge(new List<Item> { item(30), item(29) }, true);
+        blank.StartEmpty();
+        Check(!blank.RefillIfEmpty(1), "something new is showing, so nothing comes back by itself");
+        Check(blank.RefillIfEmpty(0), "still empty when you come to it: the put-away posts show");
+        Equal("30,29", string.Join(",", blank.All.Select(i => i.Id)), "all of them, in order");
+        blank.Clear();
+        Check(!blank.RefillIfEmpty(0), "only once");
         Equal("5,4,3,2", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest on top");
         look.NewestAtBottom = true;
         Equal("2,3,4,5", string.Join(",", buffer.View(look, "x").Select(i => i.Id)), "newest at bottom");

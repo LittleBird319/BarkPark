@@ -35,6 +35,11 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.10
+- Start with Windows: in the Options menu, "Start Bark Park with Windows" opens Bark Park when you sign in to Windows. It is also in Settings (Control+Shift+S). It is off unless you turn it on, and uninstalling Bark Park removes it.
+- Buffers set to start empty, such as Home: if nothing new has come in by the time you go to one (or when Bark Park opens on it), it shows the posts it put away, instead of being blank.
+- Fixed: in a buffer set to start empty, such as Home, Ctrl+O (older posts) skipped the posts that were put away when Bark Park opened, leaving a gap of hours or days. Now it brings those back first, then carries on further back. The same goes after clearing a buffer with Ctrl+Delete.
+
 ## Version 3.9
 - Ctrl+A selects all the words when you're reading a post or message (after pressing Enter on it), so Ctrl+C copies the whole thing. It works in the writing windows and other text boxes too. In the list, Ctrl+A still turns auto-read on or off.
 - Telegram sign-in now asks only for your phone number. Before, it asked for an api_id and api_hash, which people shouldn't need. If you're already signed in, nothing changes. See the Telegram guide above.

@@ -26,6 +26,9 @@ namespace BarkPark
             Check(S.SetContrast, s.HighContrast, v => s.HighContrast = v);
             Check(S.SetFun, s.Fun, v => s.Fun = v);
             Check(S.SetUpdates, !s.NoUpdateCheck, v => s.NoUpdateCheck = !v);
+            // Kept by Windows, not in the settings file: only changed if you changed it here.
+            var starts = StartWithWindows.On;
+            Check(S.SetStartWithWindows, starts, v => { if (v != starts) StartWithWindows.Set(v); });
             // These two are windows of their own, and keep their changes even if you cancel here.
             Buttons(Button(S.SetFilters, (o, e) => { using (var d = new FiltersDialog(s)) d.ShowDialog(this); Refresh_(s); }),
                     Button(S.SetChooseSounds, (o, e) => { using (var d = new SoundsDialog(s)) d.ShowDialog(this); }));

@@ -30,6 +30,9 @@ namespace BarkPark
         string _older, _newer;
         // What you cleared away, so an automatic check doesn't bring it straight back.
         readonly HashSet<string> _cleared = new HashSet<string>();
+        // The posts themselves, newest first, given back by LoadOlder before it asks the server.
+        readonly List<Item> _putAway = new List<Item>();
+        const int PageSize = 40;
 
         /// <summary>The row you were on, so it can be found again when you come back.</summary>
         public Item Place;
@@ -201,6 +204,8 @@ namespace BarkPark
 
         public async Task<List<Item>> LoadOlder(Mastodon api)
         {
+            // What was put away comes back first: it's older than everything shown, and newer than the server's next page.
+            if (_putAway.Count > 0) return BringBackPutAway();
             if (_older == null) return new List<Item>();
             var page = await api.Get(_older);
             var items = Merge(Items(page.Body), true);
@@ -211,7 +216,7 @@ namespace BarkPark
 
         // ---- Telegram: filled from outside, not from a Mastodon server ----
 
-        public void BringBackCleared() { _cleared.Clear(); }
+        public void BringBackCleared() { _cleared.Clear(); _putAway.Clear(); }
 
         /// <summary>Adds messages not already here, keeping the newest first.</summary>
         public List<Item> AddMessages(IEnumerable<Item> items)
@@ -248,19 +253,52 @@ namespace BarkPark
         /// <summary>For buffers that open empty: puts away what was fetched at start. Newer things still arrive.</summary>
         public void StartEmpty()
         {
-            _cleared.UnionWith(All.Select(i => i.Id));
-            All.Clear();
+            PutAway();
             Place = null;
+            _refillWhenEmpty = true;
         }
 
-        /// <summary>Empties the buffer. New things still arrive; older ones can be loaded again.</summary>
+        /// <summary>Empties the buffer. New things still arrive; older ones can be loaded again, starting with these.</summary>
         public void Clear()
         {
-            _cleared.UnionWith(All.Select(i => i.Id));
-            All.Clear();
+            PutAway();
             Place = null;
-            _older = null;
+            // You emptied it yourself, so it stays empty until something new comes or you ask for older.
+            _refillWhenEmpty = false;
             if (_newer == null) Loaded = false;
+        }
+
+        bool _refillWhenEmpty;
+
+        /// <summary>
+        /// A buffer that started empty and is still empty when you come to it shows what was put away at start,
+        /// instead of nothing. Once only: if you clear it later, it stays clear. Returns true if anything came back.
+        /// </summary>
+        public bool RefillIfEmpty(int showing)
+        {
+            if (!_refillWhenEmpty || showing > 0 || _putAway.Count == 0) return false;
+            _refillWhenEmpty = false;
+            return BringBackPutAway().Count > 0;
+        }
+
+        /// <summary>The newest page of what was put away, back in sight.</summary>
+        List<Item> BringBackPutAway()
+        {
+            var back = _putAway.Take(PageSize).ToList();
+            _putAway.RemoveRange(0, back.Count);
+            foreach (var i in back) _cleared.Remove(i.Id);
+            return Merge(back, true);
+        }
+
+        /// <summary>
+        /// Takes everything out of sight, kept newest first, so loading older things brings it back before asking
+        /// the server for what came before it. Without this, there was a gap where the put-away posts had been.
+        /// </summary>
+        void PutAway()
+        {
+            _cleared.UnionWith(All.Select(i => i.Id));
+            _putAway.InsertRange(0, All);
+            All.Clear();
         }
 
         /// <summary>The rows to show, in the chosen order, with filters applied.</summary>

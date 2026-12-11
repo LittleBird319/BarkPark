@@ -191,6 +191,8 @@ namespace BarkPark
             _current = b;
             if (IsTelegram(b)) _lastTelegram = b; else _lastMastodon = b;
             FillBufferList();
+            // A buffer that started empty and has had nothing new shows what was put away, instead of nothing.
+            if (!IsTelegram(b)) b.RefillIfEmpty(View(b).Count);
             ShowList(false);
             if (_autoReadItem != null) Checked(_autoReadItem, S.MenuAutoRead, AutoReads(b));
             if (_startItem != null) Checked(_startItem, S.MenuClearStart, StartsEmpty(b));
@@ -428,7 +430,13 @@ namespace BarkPark
                 if (!b.StartChecked)
                 {
                     b.StartChecked = true;
-                    if (first && StartsEmpty(b)) { b.StartEmpty(); fresh = new List<Item>(); }
+                    if (first && StartsEmpty(b))
+                    {
+                        b.StartEmpty();
+                        fresh = new List<Item>();
+                        // Opening on it: it would be blank, so what was put away shows straight away.
+                        if (b == _current && b.RefillIfEmpty(0)) fresh = new List<Item>(b.All);
+                    }
                 }
                 // Before the list is first shown, go back to where you were.
                 bool found = first && await FindPlace(b, api);

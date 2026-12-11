@@ -213,6 +213,7 @@ namespace BarkPark
         public const string PictureMissing = "Picture not available";
         public const string MenuInlinePictures = "Pictures in the &list, under their posts";
         public const string MenuCheckAtStart = "Check for updates when Bar&k Park opens";
+        public const string MenuStartWithWindows = "Start Bark Park with &Windows";
         public const string MenuHelp = "&Help";
         public const string MenuKeys = "&Keyboard keys";
         public const string MenuUpdate = "Check for &updates";
@@ -554,6 +555,7 @@ namespace BarkPark
         public const string SetContrast = "High contrast co&lors";
         public const string SetFun = "&Dog park words and pictures";
         public const string SetUpdates = "Look for a new &version when Bark Park opens";
+        public const string SetStartWithWindows = "&Run Bark Park when you sign in to Windows";
         public const string SettingsSaved = "Settings saved.";
         public const string PlaceNotFound = "The place where you left off is too far back to find, so this starts at the newest.";
 
