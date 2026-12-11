@@ -35,9 +35,12 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
 - Everything is also in the Telegram menu, and each version below says more.
 
-## Version 3.8
+## Version 3.9
 - Ctrl+A selects all the words when you're reading a post or message (after pressing Enter on it), so Ctrl+C copies the whole thing. It works in the writing windows and other text boxes too. In the list, Ctrl+A still turns auto-read on or off.
 - Telegram sign-in now asks only for your phone number. Before, it asked for an api_id and api_hash, which people shouldn't need. If you're already signed in, nothing changes. See the Telegram guide above.
+- Fixed: signing in to Telegram could, now and then, stop with "setClientDHparamsAnswer.new_nonce_hashN mismatch". Bark Park now quietly starts the connection again.
+
+## Version 3.8
 
 - Telegram replies say who they answer: "Sam, replying to Ann: Me too", or "replying to you". The full message says what was said. Ctrl+T goes to the message a reply answers, loading older messages if needed.
 - Telegram: Ctrl+Shift+M mutes the chat for 1 hour, 8 hours, 2 days or until you unmute it, or unmutes it. Muted chats make no sound except when someone mentions or replies to you; a mute for a while ends by itself.
