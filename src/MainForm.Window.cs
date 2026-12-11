@@ -156,6 +156,8 @@ namespace BarkPark
             if (_inKey || !Foreground.IsFree(this)) { Speech.Hot = true; try { Speech.Say(S.HkBusy); } finally { Speech.Hot = false; } return; }
             _inKey = true;
             Speech.Hot = true;
+            var before = Foreground.Current();
+            bool away = !Visible || WindowState == FormWindowState.Minimized || !ContainsFocus;
             try
             {
                 switch (action)
@@ -169,10 +171,64 @@ namespace BarkPark
                     case "prevbuffer": MoveBuffer_(-1); break;
                     case "newpost": Write(false); break;
                     case "reply": Write(true); break;
+                    case "firstpost": GoToPost(true); break;
+                    case "lastpost": GoToPost(false); break;
+                    case "readpost": ReadSelected(); break;
+                    case "boost": Toggle("reblog"); break;
+                    case "favorite": Toggle("favourite"); break;
+                    case "bookmark": Toggle("bookmark"); break;
+                    case "quote": Quote(); break;
+                    case "edit": EditPost(); break;
+                    case "deletepost": DeletePost(); break;
+                    case "deletemessage": TgDeleteMessage(); break;
+                    case "vote": Vote(); break;
+                    case "thread": Thread_(); break;
+                    case "person": Person(); break;
+                    case "follow": ToggleFollow(); break;
+                    case "block": ToggleBlock(); break;
+                    case "mute": ToggleMute(); break;
+                    case "filterperson": ToggleFilter(); break;
+                    case "hiddenpeople": HiddenPeople(); break;
+                    case "hashtags": Hashtags(); break;
+                    case "media": ShowMedia(); break;
+                    case "openbrowser": OpenInBrowser(); break;
+                    case "visibility": SwitchVisibility(); break;
+                    case "search": Search(); break;
+                    case "refresh": var fetching = Fetch(_current); break;
+                    case "older": FetchOlder(); break;
+                    case "autoread": ToggleAutoRead(); break;
+                    case "dismiss": Dismiss(); break;
+                    case "clearbuffer": ClearBuffer(); break;
+                    case "lists": Lists(); break;
+                    case "managelists": ManageLists(); break;
+                    case "followedtags": FollowedTags(); break;
+                    case "requests": FollowRequests(); break;
+                    case "settings": EditSettings(); break;
+                    case "choosekeys": ChooseKeys(); break;
+                    case "help": ShowKeys(); break;
+                    case "quit": Quit(); break;
+                    case "tgchats": OpenChats(); break;
+                    case "tgvoice": TgRecordVoice(); break;
+                    case "tgspeed": TgNextSpeed(); break;
+                    case "tgfirstunread": TgFirstUnread(); break;
+                    case "tgpin": TgPin(); break;
+                    case "tgpinned": TgShowPinned(); break;
+                    case "tggroup": TgGroup(); break;
+                    case "tgtopics": TgTopics(); break;
+                    case "tgreport": TgReport(); break;
+                    case "tgnewgroup": TgNewGroup(); break;
+                    default:
+                        if (action.StartsWith("buffer")) GoToBuffer(action[6] - '1');
+                        break;
                 }
             }
             catch (Exception ex) { Failed(ex); }
-            finally { Speech.Hot = false; _inKey = false; }
+            finally
+            {
+                Speech.Hot = false; _inKey = false;
+                // A window that opened for the key (a dialog, the writing window) must not leave you somewhere else.
+                if (away && action != "showhide" && action != "quit" && action != "newpost" && action != "reply" && !IsDisposed) Foreground.Restore(before);
+            }
         }
 
         /// <summary>Down or up the list from wherever you are, saying the post.</summary>
@@ -187,6 +243,24 @@ namespace BarkPark
             _list.SelectedIndex = to;
             var item = _list.SelectedItem as Item;
             if (item != null) Speech.Say(item.Line(DateTime.UtcNow));
+        }
+
+        /// <summary>The first or the last post of the buffer, said.</summary>
+        void GoToPost(bool first)
+        {
+            int count = _list.Items.Count;
+            if (count == 0) { Speech.Say(_signIn == null && !IsTelegram(_current) ? S.NotSignedIn : S.NothingHere); return; }
+            _list.SelectedIndex = first ? 0 : count - 1;
+            var item = _list.SelectedItem as Item;
+            if (item != null) Speech.Say(item.Line(DateTime.UtcNow));
+        }
+
+        /// <summary>Buffer number n (counting from 0) in the list you are using.</summary>
+        void GoToBuffer(int n)
+        {
+            var side = Side;
+            if (n < 0 || n >= side.Count) { Speech.Say(S.HkNoBuffer(n + 1)); return; }
+            Switch(side[n], true);
         }
 
         void MoveBuffer_(int by)

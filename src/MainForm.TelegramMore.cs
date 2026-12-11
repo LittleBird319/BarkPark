@@ -190,7 +190,7 @@ namespace BarkPark
         {
             for (int page = 0; page < 10 && b.All.Count > 0 && b.All.Min(i => i.Message.Id) > id; page++)
             {
-                var older = await tg.History(b.Argument, b.All.Min(i => i.Message.Id));
+                var older = await HistoryOf(tg, b, b.All.Min(i => i.Message.Id));
                 if (tg != _tg || b.AddMessages(older.Select(Item.Of)).Count == 0) break;
             }
         }

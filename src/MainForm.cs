@@ -230,6 +230,8 @@ namespace BarkPark
                 new ToolStripSeparator(),
                 Item_(S.MenuTgNewGroup, TgNewGroup, Keys.Control | Keys.Shift | Keys.N),
                 Item_(S.MenuTgGroup, TgGroup, Keys.Control | Keys.Shift | Keys.G),
+                Item_(S.MenuTgTopics, TgTopics, Keys.Control | Keys.Shift | Keys.O),
+                Item_(S.MenuTgReport, TgReport, Keys.Control | Keys.Shift | Keys.J),
                 new ToolStripSeparator(),
                 Item_(S.MenuTgBlock, TgToggleBlock, Keys.None, "Ctrl+Shift+B"),
                 Item_(S.MenuTgBlocked, TgBlockedList, Keys.None, "Ctrl+Shift+U"),

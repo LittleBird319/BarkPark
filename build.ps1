@@ -24,6 +24,7 @@ $testSrc = 'Strings','Emoji','MediaFiles','HotkeyText','Model','PostText','Masto
 & $mcs -langversion:7 @refs -out:build\tests.exe @testSrc tests\TelegramTests.cs tests\Tests.cs
 if ($LASTEXITCODE) { throw "tests did not compile" }
 Copy-Item lib\*.dll build\
+Copy-Item "help\Bark Park Help.html" build\
 # The libraries need the app's binding redirects to load under .NET Framework.
 Copy-Item src\App.config build\tests.exe.config
 Push-Location build; & "$mono\bin\mono.exe" tests.exe; $t = $LASTEXITCODE; Pop-Location

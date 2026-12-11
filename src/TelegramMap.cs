@@ -220,6 +220,13 @@ namespace BarkPark
             if (seconds > 0) result.Expires = m.date.AddSeconds(seconds);
             // A reply to a message in this chat. Who wrote that is filled in later, once it's known.
             var reply = m.reply_to as MessageReplyHeader;
+            if (reply != null && reply.flags.HasFlag(MessageReplyHeader.Flags.forum_topic))
+            {
+                // In a group with topics, a message "replying" to the topic's first message just belongs to that topic.
+                bool inside = reply.flags.HasFlag(MessageReplyHeader.Flags.has_reply_to_top_id);
+                result.TopicId = inside ? reply.reply_to_top_id : reply.reply_to_msg_id;
+                if (!inside) reply = null;
+            }
             if (reply != null && reply.reply_to_peer_id == null && reply.flags.HasFlag(MessageReplyHeader.Flags.has_reply_to_msg_id))
             {
                 result.ReplyToId = reply.reply_to_msg_id;

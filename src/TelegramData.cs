@@ -57,6 +57,8 @@ namespace BarkPark
         public bool Edited;
         public List<TgReaction> Reactions = new List<TgReaction>();
         /// <summary>The message this one answers, in the same chat; 0 if it isn't a reply.</summary>
+        /// <summary>The topic of a group with topics that this message belongs to; 0 outside topics.</summary>
+        public int TopicId;
         public int ReplyToId;
         /// <summary>Who wrote the message it answers, once known; null if not known (or deleted).</summary>
         public string ReplyToWho;

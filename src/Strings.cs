@@ -218,7 +218,7 @@ namespace BarkPark
         public const string MenuGlobalKeys = "Keys that work in any &program";
         public const string MenuChooseKeys = "Choose the keys for any p&rogram...";
         public const string MenuHelp = "&Help";
-        public const string MenuKeys = "&Keyboard keys";
+        public const string MenuKeys = "&Help and keyboard keys";
         public const string MenuUpdate = "Check for &updates";
         public const string MenuAbout = "&About Bark Park";
         public static string On(string what) { return what + " on."; }
@@ -302,6 +302,7 @@ namespace BarkPark
         public const string HkTop = "Top of the list.";
         public const string HkEnd = "End of the list.";
         public const string KeysReady = "Keys saved.";
+        public static string HkNoBuffer(int n) { return "There is no buffer number " + n + "."; }
         public static string HkName(string action)
         {
             switch (action)
@@ -313,6 +314,61 @@ namespace BarkPark
                 case "prevbuffer": return "Previous buffer";
                 case "newpost": return "Write a new post";
                 case "reply": return "Reply to the post";
+                case "firstpost": return "First post in the buffer";
+                case "lastpost": return "Last post in the buffer";
+                case "readpost": return "Read the post in full";
+                case "boost": return "Boost the post, or forward the message";
+                case "favorite": return "Favorite the post, or react to the message";
+                case "bookmark": return "Bookmark the post";
+                case "quote": return "Quote the post";
+                case "edit": return "Edit your post or message";
+                case "deletepost": return "Delete your post, or the chat";
+                case "deletemessage": return "Delete the Telegram message";
+                case "vote": return "Vote in the poll";
+                case "thread": return "Open the conversation, or go to the message replied to";
+                case "person": return "About this person";
+                case "follow": return "Follow or unfollow this person";
+                case "block": return "Block or unblock this person";
+                case "mute": return "Mute or unmute this person or chat";
+                case "filterperson": return "Hide or show this person in the buffer";
+                case "hiddenpeople": return "People hidden in the buffer";
+                case "hashtags": return "Hashtags in the post";
+                case "media": return "Pictures, video and sound in the post";
+                case "openbrowser": return "Open the post in the web browser";
+                case "visibility": return "Change who can see your post";
+                case "search": return "Search";
+                case "refresh": return "Refresh the buffer";
+                case "older": return "Load older posts";
+                case "autoread": return "Read new posts aloud in this buffer, on or off";
+                case "dismiss": return "Close this buffer";
+                case "clearbuffer": return "Clear this buffer";
+                case "lists": return "Open a list";
+                case "managelists": return "Manage your lists";
+                case "followedtags": return "Followed hashtags";
+                case "requests": return "Follow requests";
+                case "settings": return "Settings";
+                case "choosekeys": return "Choose the keys that work in any program";
+                case "help": return "Help and keyboard keys";
+                case "quit": return "Exit Bark Park";
+                case "tgchats": return "Telegram chats";
+                case "tgvoice": return "Record a Telegram voice message";
+                case "tgspeed": return "Change the playing speed of Telegram voice messages";
+                case "tgfirstunread": return "Go to the first unread Telegram message";
+                case "tgpin": return "Pin or unpin the Telegram message";
+                case "tgpinned": return "Show the pinned Telegram messages";
+                case "tggroup": return "Telegram group: members and settings";
+                case "tgtopics": return "Topics of the Telegram group";
+                case "tgreport": return "Report spam or abuse in Telegram";
+                case "tgnewgroup": return "New Telegram group";
+                case "buffer1": return "Go to buffer number 1";
+                case "buffer2": return "Go to buffer number 2";
+                case "buffer3": return "Go to buffer number 3";
+                case "buffer4": return "Go to buffer number 4";
+                case "buffer5": return "Go to buffer number 5";
+                case "buffer6": return "Go to buffer number 6";
+                case "buffer7": return "Go to buffer number 7";
+                case "buffer8": return "Go to buffer number 8";
+                case "buffer9": return "Go to buffer number 9";
                 default: return action;
             }
         }
@@ -483,6 +539,7 @@ namespace BarkPark
             "Windows+Control+Alt+Down and Up arrows: next and previous post, spoken without opening the window\r\n" +
             "Windows+Control+Alt+Right and Left arrows: next and previous buffer\r\n" +
             "Windows+Control+Alt+N: write a new post. Windows+Control+Alt+R: reply to the post you are on\r\n" +
+            "There are keys for almost everything the window can do: boost, favorite, quote, search, refresh, Telegram chats, topics, reporting and more. The Help page lists them, and Options, Choose the keys for any program, changes them.\r\n" +
             "\r\n" +
             "Reading\r\n" +
             "Up and Down arrows: move through the buffer\r\n" +
@@ -675,6 +732,8 @@ namespace BarkPark
         public static string TgReplyingTo(string who) { return "replying to " + who; }
         public const string TgYouLower = "you";
         public const string TgReplyingToMessage = "replying to a message";
+        public const string MenuTgTopics = "&Topics in this group";
+        public const string MenuTgReport = "Report spam or &abuse";
         public const string MenuTgReplyTo = "Go to the message this &replies to";
         public const string TgNotAReply = "This message isn't a reply.";
         public const string TgReplyGone = "The message it replies to has been deleted.";

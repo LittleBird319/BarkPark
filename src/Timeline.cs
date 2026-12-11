@@ -44,7 +44,18 @@ namespace BarkPark
             int colon = key.IndexOf(':');
             Kind = colon < 0 ? key : key.Substring(0, colon);
             Argument = colon < 0 ? "" : key.Substring(colon + 1);
+            // A topic of a group: "tg:s123#45".
+            int hash = Argument.IndexOf('#');
+            if (Kind == "tg" && hash > 0)
+            {
+                int t;
+                if (int.TryParse(Argument.Substring(hash + 1), out t)) Topic = t;
+                Argument = Argument.Substring(0, hash);
+            }
         }
+
+        /// <summary>For a topic of a group: the topic's number. 0 for everything else.</summary>
+        public int Topic;
 
         /// <summary>A stream of posts in time order, where "newer than this" makes sense.</summary>
         public bool IsStream

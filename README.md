@@ -33,7 +33,17 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Ctrl+E edits your message, Ctrl+B forwards, Ctrl+L reacts, Ctrl+T goes to the message a reply answers, Ctrl+I tells you about a person, Ctrl+V votes in a poll.
 - Ctrl+Shift+M mutes a chat, Ctrl+Shift+I pins, Ctrl+Shift+L lists pins, Ctrl+Shift+N makes a group, Ctrl+Shift+G manages a group's members.
 - Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
+- Ctrl+Shift+O opens the topics of a group that has them. Each topic opens as a buffer of its own, and what you write there goes into that topic.
+- Ctrl+Shift+J reports spam or abuse: the message you are on, the person who wrote it, or the whole chat or group. In a large group it can also ban the spammer and delete what they wrote.
+- Group admins: Ctrl+Shift+G, then "Manage this person" bans, restricts for a while, lets someone send only text, chooses exactly what they may do, makes an admin with chosen powers, deletes everything they wrote or reports them as spam. "Group permissions" sets what every member may do, "Slow mode" sets the wait between messages, and "Topics on or off" divides the group into topics.
 - Everything is also in the Telegram menu, and each version below says more.
+
+## Version 3.13
+- More keys that work in any program: there is now one for almost everything the window can do. Windows+Control+Alt plus 1 to 9 goes to a buffer, S boosts, L favorites, K bookmarks, Q quotes, E edits, F follows, M mutes, F5 refreshes, F3 searches, C opens your Telegram chats, Insert records a voice message, and more. Help lists them all, and each can be changed or turned off in Options, "Choose the keys for any program". A window a key opens comes to the front, and when you are done you are back in the program you were in.
+- Help is now a web page with headings, so you can move through it with H in your screen reader. F1 opens it.
+- Telegram groups with topics (Shane, Munchkin Bear asked): Ctrl+Shift+O lists the topics and opens one as a buffer; you can make, rename, close and pin topics if you are an admin.
+- Telegram reporting (Ctrl+Shift+J): report a message, a person, a group or channel, or a spammer in a large group, with Telegram's own questions. The spammer choice also bans them and deletes what they wrote.
+- Telegram group admin tools, in Ctrl+Shift+G: ban and let back in, restrict a person for an hour, a day, a week or for good, choose exactly what a person may do, make an admin with chosen powers or take admin away, delete everything a person wrote, set what every member may do, slow mode, and topics on or off. Bans and limits for one person need a large group; Telegram says if it needs an admin.
 
 ## Version 3.12
 - Fixed: the keys that work in any program did nothing until you changed a setting. They now work as soon as Bark Park opens. If Windows or another program already uses one of them, Bark Park says so at start.

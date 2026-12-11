@@ -9,6 +9,7 @@ mkdir -p build dist
 REFS="-nostdlib -r:$R/mscorlib.dll -r:$R/System.dll -r:$R/System.Core.dll -r:$R/System.Net.Http.dll -r:$R/System.Runtime.Serialization.dll -r:$R/System.Xml.dll -r:$R/System.Security.dll -r:$R/Microsoft.CSharp.dll -r:$R/Facades/netstandard.dll -r:lib/WTelegramClient.dll -r:lib/Concentus.dll -r:lib/Concentus.Oggfile.dll"
 mcs -langversion:7 $REFS -out:build/tests.exe src/Strings.cs src/Emoji.cs src/MediaFiles.cs src/HotkeyText.cs src/Model.cs src/PostText.cs src/Mastodon.cs src/BrowserAnswer.cs src/Item.cs src/Filters.cs src/Timeline.cs src/TelegramData.cs src/TelegramMap.cs src/Telegram.cs tests/TelegramTests.cs tests/Tests.cs
 cp lib/*.dll build/
+cp "help/Bark Park Help.html" build/
 mono build/tests.exe
 # Bark Park's own Telegram api_id and api_hash (telegram-app.txt: id on line 1, hash on line 2; git ignores it).
 # Without it, the sign-in asks people for their own.

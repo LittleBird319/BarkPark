@@ -683,9 +683,20 @@ namespace BarkPark
             catch (Exception ex) { Failed(ex); }
         }
 
-        /// <summary>F1: the keys are written to a text file and opened in the text viewer on the computer, to read line by line.</summary>
+        /// <summary>F1: the help page opens in your web browser, with headings to move between (H in a screen reader).</summary>
         void ShowKeys()
         {
+            try
+            {
+                var page = System.IO.Path.Combine(Application.StartupPath, "Bark Park Help.html");
+                if (System.IO.File.Exists(page))
+                {
+                    Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
+                    return;
+                }
+            }
+            catch (Exception) { }
+            // No help page, or no browser: the keys as a plain text file, as before.
             try
             {
                 var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bark Park");

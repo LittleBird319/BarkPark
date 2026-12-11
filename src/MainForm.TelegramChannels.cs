@@ -43,7 +43,7 @@ namespace BarkPark
                     if (b.UnreadAfter > 0) await OlderUntil(tg, b, b.UnreadAfter + 1);
                     else for (int page = 0; page < 10 && first() == null; page++)
                         {
-                            var older = await tg.History(b.Argument, b.All.Min(i => i.Message.Id));
+                            var older = await HistoryOf(tg, b, b.All.Min(i => i.Message.Id));
                             if (tg != _tg || b.AddMessages(older.Select(Item.Of)).Count == 0) break;
                         }
                 });

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bark Park help</title>
+<style>
+body { font-family: Segoe UI, Arial, sans-serif; line-height: 1.5; max-width: 52em; margin: 1em auto; padding: 0 1em; color: #1b1b1b; background: #fff; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { border-bottom: 2px solid #b36b00; padding-bottom: .2em; margin-top: 2em; }
+kbd { font-family: Consolas, monospace; background: #f1e7d6; border: 1px solid #c9b38a; border-radius: 3px; padding: 0 .3em; }
+a { color: #0b4fa8; }
+nav ul { columns: 2; }
+@media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } a { color: #8ab4ff; } kbd { background: #2b2417; border-color: #6b5a39; } }
+@media (forced-colors: active) { h2 { border-bottom-color: CanvasText; } }
+</style>
+</head>
+<body>
+<header>
+<h1>Bark Park help</h1>
+<p>Bark Park is a Mastodon and Telegram client for Windows, made to work for everyone. In a screen reader, press H to move from heading to heading, or choose a section from the list below.</p>
+</header>
+<nav aria-label="Contents">
+<h2 id="contents">Contents</h2>
+<ul>
+<li><a href="#getting-started">Getting started</a></li>
+<li><a href="#keys">Keyboard keys</a>
+<ul>
+<li><a href="#keys-keys-that-work-in-any-program">Keys that work in any program</a></li>
+<li><a href="#keys-reading">Reading</a></li>
+<li><a href="#keys-posting">Posting</a></li>
+<li><a href="#keys-in-the-post-window">In the post window</a></li>
+<li><a href="#keys-people-and-topics">People and topics</a></li>
+<li><a href="#keys-buffers">Buffers</a></li>
+<li><a href="#keys-other">Other</a></li>
+<li><a href="#keys-telegram">Telegram</a></li>
+</ul></li>
+<li><a href="#any-program">The hidden window and keys that work in any program</a></li>
+<li><a href="#telegram">Telegram guide</a></li>
+<li><a href="#whats-new">What's new</a></li>
+</ul>
+</nav>
+<main>
+<h2 id="getting-started">Getting started</h2>
+<p>Get the installer from the <a href="https://github.com/LittleBird319/BarkPark/releases/latest">latest release</a>: the file ending in <code>.exe</code>.
+It isn't signed, so Windows may say it protected your PC. If you choose to run it, pick "More info" and then "Run anyway".</p>
+<p>Press Control+N to sign in to Mastodon, or open the Telegram menu to sign in to Telegram. Press F1 any time to open this help.</p>
+<h2 id="keys">Keyboard keys</h2>
+<h3 id="keys-keys-that-work-in-any-program">Keys that work in any program</h3>
+<ul>
+<li><kbd>Windows+Control+Alt+B</kbd>: show or hide the Bark Park window</li>
+<li><kbd>Windows+Control+Alt+Down and Up arrows</kbd>: next and previous post, spoken without opening the window</li>
+<li>Windows+Control+Alt+Right and Left arrows: next and previous buffer</li>
+<li><kbd>Windows+Control+Alt+N</kbd>: write a new post. Windows+Control+Alt+R: reply to the post you are on</li>
+<li>There are keys for almost everything the window can do: boost, favorite, quote, search, refresh, Telegram chats, topics, reporting and more. The Help page lists them, and Options, Choose the keys for any program, changes them.</li>
+</ul>
+<h3 id="keys-reading">Reading</h3>
+<ul>
+<li><kbd>Up and Down arrows</kbd>: move through the buffer</li>
+<li><kbd>Left and Right arrows</kbd>: change buffers</li>
+<li><kbd>Enter</kbd>: read the full post</li>
+<li><kbd>Escape</kbd>: go back to the list</li>
+<li><kbd>Control+A, in the full post</kbd>: select all of it, to copy with Control+C. Works in any text box in Bark Park&#x27;s windows too</li>
+<li><kbd>Control+M</kbd>: play or view attachments</li>
+<li><kbd>Control+Shift+S</kbd>: settings</li>
+<li><kbd>Control+Enter</kbd>: open in your web browser</li>
+</ul>
+<h3 id="keys-posting">Posting</h3>
+<ul>
+<li><kbd>Control+P</kbd>: new post</li>
+<li><kbd>Control+R</kbd>: reply</li>
+<li><kbd>Control+Q</kbd>: quote a post</li>
+<li><kbd>Control+E</kbd>: edit your post</li>
+<li><kbd>Delete</kbd>: delete your post</li>
+<li><kbd>Control+Shift+P</kbd>: switch between public and private, while writing or on your own post</li>
+<li><kbd>Control+V</kbd>: vote in a poll, or see its results</li>
+<li><kbd>Alt+L</kbd>: add a poll, while writing</li>
+<li><kbd>Control+B</kbd>: boost or undo</li>
+<li><kbd>Control+L</kbd>: favorite or undo</li>
+<li><kbd>Control+K</kbd>: bookmark or undo</li>
+</ul>
+<h3 id="keys-in-the-post-window">In the post window</h3>
+<ul>
+<li><kbd>Control+Enter</kbd>: post</li>
+<li><kbd>F2</kbd>: say the character count</li>
+<li><kbd>Escape</kbd>: close</li>
+</ul>
+<h3 id="keys-people-and-topics">People and topics</h3>
+<ul>
+<li><kbd>Control+I</kbd>: about this person (their posts, follow, mute, block)</li>
+<li><kbd>Control+Shift+F</kbd>: follow or unfollow</li>
+<li><kbd>Control+Shift+B</kbd>: block or unblock</li>
+<li><kbd>Control+Shift+M</kbd>: mute or unmute</li>
+<li><kbd>Control+Shift+H</kbd>: filter (hide): asks whether to hide a word, a hashtag or a person; choose it again to unhide</li>
+<li><kbd>Control+Shift+U</kbd>: list of people you&#x27;ve blocked or muted and everything you&#x27;ve filtered, to undo</li>
+<li><kbd>Control+T</kbd>: show the conversation</li>
+<li><kbd>Control+H</kbd>: hashtags</li>
+<li><kbd>Control+F</kbd>: search</li>
+</ul>
+<h3 id="keys-buffers">Buffers</h3>
+<ul>
+<li><kbd>Control+1</kbd>: Home</li>
+<li><kbd>Control+2</kbd>: Mentions</li>
+<li><kbd>Control+3</kbd>: Notifications</li>
+<li><kbd>Control+4</kbd>: Direct messages</li>
+<li><kbd>Control+5</kbd>: Local</li>
+<li><kbd>Control+6</kbd>: Federated</li>
+<li><kbd>Control+7</kbd>: Favorites</li>
+<li><kbd>Control+8</kbd>: Bookmarks</li>
+<li><kbd>Control+9</kbd>: Sent</li>
+<li><kbd>Control+Shift+1</kbd>: Following</li>
+<li><kbd>Control+Shift+2</kbd>: Followers</li>
+<li><kbd>F5</kbd>: get new posts</li>
+<li><kbd>Control+O</kbd>: load older</li>
+<li><kbd>Control+Shift+A</kbd>: turn auto-read on or off for this buffer, in Mastodon or Telegram (Control+A works too, but screen readers also say &quot;select all&quot;)</li>
+<li><kbd>Control+W</kbd>: dismiss this buffer</li>
+<li><kbd>Control+Delete</kbd>: clear this buffer</li>
+<li><kbd>Shift+Left</kbd>: move this buffer up the list</li>
+<li><kbd>Shift+Right</kbd>: move this buffer down the list</li>
+</ul>
+<h3 id="keys-other">Other</h3>
+<ul>
+<li><kbd>Control+N</kbd>: sign in</li>
+</ul>
+<h3 id="keys-telegram">Telegram</h3>
+<ul>
+<li><kbd>Control+Shift+T</kbd>: your chats; press it again to go back to Mastodon. Telegram and Mastodon each have their own buffers, and this is the way between them</li>
+<li><kbd>Control+F, in Telegram</kbd>: search messages in all chats or this one, or find people and groups. Enter on a result opens the chat</li>
+<li><kbd>Enter</kbd>: open the selected chat. On a voice message or sound, play it right here; Enter again pauses, and Escape stops. On a picture, video or file, open it as Control+M does</li>
+<li><kbd>Control+P</kbd>: write a message to the chat. If you close without sending, your words are kept as the chat&#x27;s draft, on all your devices; erase them all and close to remove it</li>
+<li><kbd>Control+R</kbd>: reply to the selected message</li>
+<li><kbd>Control+U</kbd>: go to the first message that was unread when you came to this chat</li>
+<li><kbd>Control+I</kbd>: about the person who wrote the selected message, or the one this chat is with: username, last seen, bio and birthday</li>
+<li>Your own messages say &quot;not seen yet&quot; until someone in the chat reads them</li>
+<li>In channels, Telegram&#x27;s sponsored messages come after the newest post and say &quot;Sponsored&quot; first. Enter asks before opening where one leads</li>
+<li><kbd>Alt+A, while writing</kbd>: attach a picture or file to send, with your words under it. Press it again to take the file away</li>
+<li><kbd>Control+E</kbd>: edit a message you sent</li>
+<li><kbd>Control+B</kbd>: forward the selected message to another chat</li>
+<li><kbd>Control+L</kbd>: react to the selected message, or take your reaction back</li>
+<li><kbd>Control+T</kbd>: go to the message the selected reply answers</li>
+<li><kbd>Control+V</kbd>: vote in a poll, or see its results</li>
+<li><kbd>Control+Shift+R</kbd>: record a voice message and send it</li>
+<li><kbd>Control+Shift+X</kbd>: voice message speed: 1x, 1.5x or 2x, keeping voices at their own pitch. Works while one is playing</li>
+<li><kbd>Control+Shift+M</kbd>: mute or unmute this chat</li>
+<li><kbd>Control+O</kbd>: load older messages</li>
+<li><kbd>Control+Enter</kbd>: send, while writing</li>
+<li><kbd>Control+M</kbd>: play or view the media in a message, or save its file</li>
+<li><kbd>Control+Shift+I</kbd>: pin or unpin the selected message</li>
+<li><kbd>Control+Shift+L</kbd>: pinned messages</li>
+<li><kbd>Control+Shift+N</kbd>: new group</li>
+<li><kbd>Control+Shift+G</kbd>: group members and settings</li>
+<li><kbd>Control+Shift+B</kbd>: block this person and delete the chat, or unblock</li>
+<li><kbd>Control+Shift+U</kbd>: people you&#x27;ve blocked</li>
+<li><kbd>Delete</kbd>: delete your chat with this person (without blocking), or leave this group. It asks first</li>
+<li><kbd>Shift+Delete</kbd>: delete the selected message: for both of you or just you, or for the group. It asks first</li>
+<li><kbd>F1</kbd>: this list of keys</li>
+</ul>
+<p>Also in menus: follow requests (if your account is locked), lists, editing your profile, view options, and sound choices.</p>
+<h2 id="any-program">The hidden window and keys that work in any program</h2>
+<p>Bark Park starts hidden, with an icon in the tray by the clock. The close button hides the window instead of ending Bark Park. To end it, choose Exit in the Account menu or on the tray icon. To keep the window open all the time, turn on "Keep the window open" in Settings or in the Options menu.</p>
+<p>Windows+Control+Alt plus a key reaches Bark Park from any program, hidden or not. Posts and messages are spoken straight to NVDA or JAWS, and to the Windows voice if you use another screen reader.</p>
+<p>Change any of these keys, or turn one off, in Options, "Choose the keys for any program". Each key is made from a list and tick boxes, so there is nothing to press. If Windows or another program already uses a key, Bark Park tells you which.</p>
+<p>The keys, each pressed together with Windows, Control and Alt. Every one can be changed or turned off.</p>
+<ul>
+<li>Windows+Control+Alt+B: show or hide the Bark Park window</li>
+<li>Windows+Control+Alt+Down arrow: next post</li>
+<li>Windows+Control+Alt+Up arrow: previous post</li>
+<li>Windows+Control+Alt+Right arrow: next buffer</li>
+<li>Windows+Control+Alt+Left arrow: previous buffer</li>
+<li>Windows+Control+Alt+N: write a new post</li>
+<li>Windows+Control+Alt+R: reply to the post</li>
+<li>Windows+Control+Alt+Home: first post in the buffer</li>
+<li>Windows+Control+Alt+End: last post in the buffer</li>
+<li>Windows+Control+Alt+Enter: read the post in full</li>
+<li>Windows+Control+Alt+S: boost the post, or forward the message</li>
+<li>Windows+Control+Alt+L: favorite the post, or react to the message</li>
+<li>Windows+Control+Alt+K: bookmark the post</li>
+<li>Windows+Control+Alt+Q: quote the post</li>
+<li>Windows+Control+Alt+E: edit your post or message</li>
+<li>Windows+Control+Alt+Backspace: delete your post, or the chat</li>
+<li>Windows+Control+Alt+Z: delete the Telegram message</li>
+<li>Windows+Control+Alt+V: vote in the poll</li>
+<li>Windows+Control+Alt+T: open the conversation, or go to the message replied to</li>
+<li>Windows+Control+Alt+I: about this person</li>
+<li>Windows+Control+Alt+F: follow or unfollow this person</li>
+<li>Windows+Control+Alt+X: block or unblock this person</li>
+<li>Windows+Control+Alt+M: mute or unmute this person or chat</li>
+<li>Windows+Control+Alt+Y: hide or show this person in the buffer</li>
+<li>Windows+Control+Alt+U: people hidden in the buffer</li>
+<li>Windows+Control+Alt+H: hashtags in the post</li>
+<li>Windows+Control+Alt+Space: pictures, video and sound in the post</li>
+<li>Windows+Control+Alt+O: open the post in the web browser</li>
+<li>Windows+Control+Alt+F2: change who can see your post</li>
+<li>Windows+Control+Alt+F3: search</li>
+<li>Windows+Control+Alt+F5: refresh the buffer</li>
+<li>Windows+Control+Alt+Page Down: load older posts</li>
+<li>Windows+Control+Alt+A: read new posts aloud in this buffer, on or off</li>
+<li>Windows+Control+Alt+W: close this buffer</li>
+<li>Windows+Control+Alt+F10: clear this buffer</li>
+<li>Windows+Control+Alt+F6: open a list</li>
+<li>Windows+Control+Alt+F7: manage your lists</li>
+<li>Windows+Control+Alt+F8: followed hashtags</li>
+<li>Windows+Control+Alt+F9: follow requests</li>
+<li>Windows+Control+Alt+F11: settings</li>
+<li>Windows+Control+Alt+F12: choose the keys that work in any program</li>
+<li>Windows+Control+Alt+F1: help and keyboard keys</li>
+<li>Windows+Control+Alt+F4: exit Bark Park</li>
+<li>Windows+Control+Alt+C: telegram chats</li>
+<li>Windows+Control+Alt+Insert: record a Telegram voice message</li>
+<li>Windows+Control+Alt+Page Up: change the playing speed of Telegram voice messages</li>
+<li>Windows+Control+Alt+J: go to the first unread Telegram message</li>
+<li>Windows+Control+Alt+P: pin or unpin the Telegram message</li>
+<li>Windows+Control+Alt+D: show the pinned Telegram messages</li>
+<li>Windows+Control+Alt+G: telegram group: members and settings</li>
+<li>Windows+Control+Alt+Comma: topics of the Telegram group</li>
+<li>Windows+Control+Alt+Slash: report spam or abuse in Telegram</li>
+<li>Windows+Control+Alt+0: new Telegram group</li>
+<li>Windows+Control+Alt+1: go to buffer number 1</li>
+<li>Windows+Control+Alt+2: go to buffer number 2</li>
+<li>Windows+Control+Alt+3: go to buffer number 3</li>
+<li>Windows+Control+Alt+4: go to buffer number 4</li>
+<li>Windows+Control+Alt+5: go to buffer number 5</li>
+<li>Windows+Control+Alt+6: go to buffer number 6</li>
+<li>Windows+Control+Alt+7: go to buffer number 7</li>
+<li>Windows+Control+Alt+8: go to buffer number 8</li>
+<li>Windows+Control+Alt+9: go to buffer number 9</li>
+</ul>
+<p>Buffer keys 1 to 9 go to the buffer in that place in the list. Everything that works on the post or message you are on (boost, favorite, quote, edit, delete, vote, follow, block, mute, search, refresh, lists, Telegram chats, voice messages, pins, topics, reporting and group tools) opens its window in front of the program you are in, and when you are done you are back where you were.</p>
+<h2 id="telegram">Telegram guide</h2>
+<p>Bark Park can use Telegram as well as Mastodon. You need a Telegram account first, made in the official Telegram app on your phone.</p>
+<h3 id="telegram-signing-in">Signing in</h3>
+<ol>
+<li>In the main window, open the Telegram menu (Alt, then the Telegram menu) and choose "Sign in to Telegram".</li>
+<li>Type your phone number, starting with + and the country code, such as +1 for the US and Canada. Then press Continue.</li>
+<li>Telegram sends you a code, usually as a message inside your Telegram app (not always as a text message). Type it and press Continue.</li>
+<li>If you've turned on two-step verification in Telegram, Bark Park asks for that password too.</li>
+</ol>
+<p>That's all. You only do this once: Bark Park remembers the sign-in on this computer. To sign out, choose "Sign out of Telegram" in the Telegram menu. Bark Park also appears under Devices in your Telegram app, where you can remove it.</p>
+<p>Problems: "That code isn't right" means a typing mistake; "That code has run out" means start again for a new code. If Telegram says to wait, it has had too many tries from your number, so wait as long as it says.</p>
+<p>Building Bark Park yourself from this source? Your build asks for an api_id and api_hash as well. Get your own at my.telegram.org (API development tools), or put them in telegram-app.txt beside build.ps1 (api_id on line 1, api_hash on line 2) so your build asks only for the phone number.</p>
+<h3 id="telegram-getting-around">Getting around</h3>
+<ul>
+<li>Ctrl+Shift+T goes to your Telegram chats, and back to Mastodon. Left and Right move between Telegram buffers.</li>
+<li>Enter opens a chat. Ctrl+P writes a message (Ctrl+Enter sends), Ctrl+R replies to the selected message, Ctrl+O loads older messages, Ctrl+U goes to the first unread.</li>
+<li>Ctrl+F searches messages, or finds people and groups.</li>
+<li>Ctrl+M plays or opens a voice message, picture, video or file; Enter plays voice messages right in the list. Ctrl+Shift+R records a voice message.</li>
+<li>Ctrl+E edits your message, Ctrl+B forwards, Ctrl+L reacts, Ctrl+T goes to the message a reply answers, Ctrl+I tells you about a person, Ctrl+V votes in a poll.</li>
+<li>Ctrl+Shift+M mutes a chat, Ctrl+Shift+I pins, Ctrl+Shift+L lists pins, Ctrl+Shift+N makes a group, Ctrl+Shift+G manages a group's members.</li>
+<li>Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.</li>
+<li>Ctrl+Shift+O opens the topics of a group that has them. Each topic opens as a buffer of its own, and what you write there goes into that topic.</li>
+<li>Ctrl+Shift+J reports spam or abuse: the message you are on, the person who wrote it, or the whole chat or group. In a large group it can also ban the spammer and delete what they wrote.</li>
+<li>Group admins: Ctrl+Shift+G, then "Manage this person" bans, restricts for a while, lets someone send only text, chooses exactly what they may do, makes an admin with chosen powers, deletes everything they wrote or reports them as spam. "Group permissions" sets what every member may do, "Slow mode" sets the wait between messages, and "Topics on or off" divides the group into topics.</li>
+<li>Everything is also in the Telegram menu, and each version below says more.</li>
+</ul>
+<h2 id="whats-new">What's new</h2>
+<h3 id="version-3-13">Version 3.13</h3>
+<ul>
+<li>More keys that work in any program: there is now one for almost everything the window can do. Windows+Control+Alt plus 1 to 9 goes to a buffer, S boosts, L favorites, K bookmarks, Q quotes, E edits, F follows, M mutes, F5 refreshes, F3 searches, C opens your Telegram chats, Insert records a voice message, and more. Help lists them all, and each can be changed or turned off in Options, "Choose the keys for any program". A window a key opens comes to the front, and when you are done you are back in the program you were in.</li>
+<li>Help is now a web page with headings, so you can move through it with H in your screen reader. F1 opens it.</li>
+<li>Telegram groups with topics (Shane, Munchkin Bear asked): Ctrl+Shift+O lists the topics and opens one as a buffer; you can make, rename, close and pin topics if you are an admin.</li>
+<li>Telegram reporting (Ctrl+Shift+J): report a message, a person, a group or channel, or a spammer in a large group, with Telegram's own questions. The spammer choice also bans them and deletes what they wrote.</li>
+<li>Telegram group admin tools, in Ctrl+Shift+G: ban and let back in, restrict a person for an hour, a day, a week or for good, choose exactly what a person may do, make an admin with chosen powers or take admin away, delete everything a person wrote, set what every member may do, slow mode, and topics on or off. Bans and limits for one person need a large group; Telegram says if it needs an admin.</li>
+</ul>
+<h3 id="version-3-12">Version 3.12</h3>
+<ul>
+<li>Fixed: the keys that work in any program did nothing until you changed a setting. They now work as soon as Bark Park opens. If Windows or another program already uses one of them, Bark Park says so at start.</li>
+</ul>
+<h3 id="version-3-11">Version 3.11</h3>
+<ul>
+<li>Bark Park now stays hidden when it opens, with a tray icon (by the clock). Chris Reagan asked for this. Press Windows+Control+Alt+B from any program to show or hide the window, or use the tray icon, or start Bark Park again. The close button hides the window instead of ending Bark Park: choose Exit in the Account menu, or on the tray icon, to end it. If you'd like the window open as before, turn on "Keep the Bark Park window open" in Settings (Control+Shift+S) or the Options menu.</li>
+<li>Keys that work in any program, with the window hidden or not: Windows+Control+Alt plus Down arrow and Up arrow for the next and previous post (it is spoken), Right arrow and Left arrow for the next and previous buffer, N to write a new post and R to reply. The writing window comes to the front, and when you send or cancel you are back in the program you were in.</li>
+<li>Change any of the keys, or turn one off, in Options, "Choose the keys for any program" (also in Settings). Each key is a list and tick boxes, so there's nothing to press. If Windows or another program already uses a key, Bark Park says which. "Keys that work in any program" in Options turns them all off.</li>
+<li>While the window is hidden, Bark Park speaks straight to NVDA or JAWS. With another screen reader, it uses the Windows voice. NVDA's controller client files come with Bark Park (see "Other software notices").</li>
+<li>Only one Bark Park runs at a time: starting a second shows the first.</li>
+</ul>
+<h3 id="version-3-10">Version 3.10</h3>
+<ul>
+<li>Start with Windows: in the Options menu, "Start Bark Park with Windows" opens Bark Park when you sign in to Windows. It is also in Settings (Control+Shift+S). It is off unless you turn it on, and uninstalling Bark Park removes it.</li>
+<li>Buffers set to start empty, such as Home: if nothing new has come in by the time you go to one (or when Bark Park opens on it), it shows the posts it put away, instead of being blank.</li>
+<li>Fixed: in a buffer set to start empty, such as Home, Ctrl+O (older posts) skipped the posts that were put away when Bark Park opened, leaving a gap of hours or days. Now it brings those back first, then carries on further back. The same goes after clearing a buffer with Ctrl+Delete.</li>
+</ul>
+<h3 id="version-3-9">Version 3.9</h3>
+<ul>
+<li>Ctrl+A selects all the words when you're reading a post or message (after pressing Enter on it), so Ctrl+C copies the whole thing. It works in the writing windows and other text boxes too. In the list, Ctrl+A still turns auto-read on or off.</li>
+<li>Telegram sign-in now asks only for your phone number. Before, it asked for an api_id and api_hash, which people shouldn't need. If you're already signed in, nothing changes. See the Telegram guide above.</li>
+<li>Fixed: signing in to Telegram could, now and then, stop with "setClientDHparamsAnswer.new_nonce_hashN mismatch". Bark Park now quietly starts the connection again.</li>
+</ul>
+<h3 id="version-3-8">Version 3.8</h3>
+<ul>
+<li>Telegram replies say who they answer: "Sam, replying to Ann: Me too", or "replying to you". The full message says what was said. Ctrl+T goes to the message a reply answers, loading older messages if needed.</li>
+<li>Telegram: Ctrl+Shift+M mutes the chat for 1 hour, 8 hours, 2 days or until you unmute it, or unmutes it. Muted chats make no sound except when someone mentions or replies to you; a mute for a while ends by itself.</li>
+<li>Telegram polls read like Mastodon's: the question and answers, and the counts once you've voted. Ctrl+V votes, or shows the results in a text box once you've voted or the poll is closed. Quiz answers say which is right, once you can see the results.</li>
+<li>Telegram: Ctrl+Shift+R records a voice message with your default microphone. Record, Stop, Listen back, then Send, or record again; inside a chat you can send it as a reply to the selected message. It goes as a real voice message, which plays in every Telegram app. Continue recording adds to the end of what you've recorded, as often as you like, and it all goes as one voice message.</li>
+<li>Telegram: Enter on a voice message or sound plays it right in the list, with no window. Enter again pauses and resumes; Escape stops. You can arrow around while it plays. Enter on a picture, video or file opens it as Ctrl+M does. Ctrl+M still opens the player, with its volume and position controls.</li>
+<li>Telegram: read receipts. Your own messages say "not seen yet" until someone in the chat reads them, and stop saying it as soon as they do.</li>
+<li>Telegram: Ctrl+U goes to the first message that was unread when you came to a chat, fetching older messages if needed.</li>
+<li>Telegram: Ctrl+I tells you about a person: username, phone if they share it, when they were last online, bio, birthday, and how many groups you share. It works on the person who wrote the selected message, or the person a chat is with.</li>
+<li>Telegram: drafts. Close the writing window without sending and your words are kept as the chat's draft, on all your devices, as in Telegram's apps. The chat list says "Draft:" with the words, and the next Ctrl+P carries on where you left off. Erase the words and close to remove it.</li>
+<li>Telegram: channels. Channels now appear with your chats. Telegram requires apps that show channels to show its sponsored messages, so a channel can have one after its newest post. It says "Sponsored" first, and Enter asks before opening where it leads. Only a channel's admins can post in it.</li>
+<li>Telegram: voice message speed. Ctrl+Shift+X (also in the Telegram menu) moves between 1x, 1.5x and 2x, and Bark Park remembers it. Voices keep their own pitch, as in Telegram's apps. While a voice message plays, it carries on from the same moment at the new speed. Music and other sound always play at normal speed.</li>
+</ul>
+<h3 id="version-3-7">Version 3.7</h3>
+<ul>
+<li>Fixed: moving between buffers with Left and Right said the buffer you were leaving before the one you moved to, in Mastodon and Telegram. Now you only hear where you are.</li>
+</ul>
+<h3 id="version-3-6">Version 3.6</h3>
+<ul>
+<li>Telegram: send pictures and files. While writing a message, Attach a file (Alt+A) adds one, and your words go under it; they can be left empty. Pictures go as pictures, anything else as a file, up to 2 GB. Press it again to take the file away.</li>
+<li>Telegram: Ctrl+E edits a message you sent, or the words under your picture or file. Edited messages say "edited", yours and other people's.</li>
+<li>Telegram: Ctrl+B forwards the selected message to another chat, chosen from your chats ("Don't forward" comes first). Forwarded messages say who first wrote them.</li>
+<li>Telegram: Ctrl+L reacts to the selected message: thumbs up, heart, laughing and 20 more, by name. Choosing yours again, or "Take back your reaction", removes it. Messages say their reactions, most first, with yours marked, and they update as people react.</li>
+<li>Telegram: a new dog sound plays when someone reacts to one of your messages (not for your own reactions, and not in muted chats). It can be changed in the sound choices like the others.</li>
+<li>
+<p>Auto-read is now Ctrl+Shift+A, because screen readers say "select all" for Ctrl+A. Ctrl+A still works. It works in Telegram chats and the chats list as well as Mastodon.</p>
+</li>
+<li>
+<p>Telegram: Shift+Delete deletes the selected message (also "Delete this message" in the Telegram menu). It asks how, offering only what Telegram allows: in a chat with a person, for both of you or just you; in a small group, for everyone or just you; in a large group, for everyone (other people's messages need a group admin). "Don't delete" comes first, so Enter straight away keeps the message. Works in search results too.</p>
+</li>
+</ul>
+<h3 id="version-3-5">Version 3.5</h3>
+<ul>
+<li>Telegram: the Delete key deletes a chat without blocking anyone, from the chats list or inside the chat (also "Delete chat or leave group" in the Telegram menu). For a person, your copy of the chat is deleted and they keep theirs. For a group, you leave it and it goes from your chats. It always asks first, with No chosen, since it can't be undone. Saved Messages is never deleted.</li>
+</ul>
+<h3 id="version-3-4">Version 3.4</h3>
+<ul>
+<li>Fixed: Telegram and Mastodon are kept apart. In Telegram, Left and Right, the buffer list (now called "Telegram buffers") and moving buffers only show Telegram; in Mastodon, only Mastodon. Ctrl+Shift+T is the way across, and it remembers where you were on each side.</li>
+<li>In Telegram, keys that open Mastodon buffers (Ctrl+1 to 9, hashtags, lists) say to press Ctrl+Shift+T first instead of jumping across.</li>
+<li>Telegram search: Ctrl+F in Telegram searches messages in all your chats or in the chat you're in, or finds people and groups by name or @username. Results open in their own Telegram buffer; Enter opens the chat, right at the message. Ctrl+P and Ctrl+R work on results too. Public groups you find can be joined. Channels aren't shown, as elsewhere in Bark Park.</li>
+</ul>
+<h3 id="version-3-3">Version 3.3</h3>
+<ul>
+<li>Telegram has its own dog sounds, so you can tell it from Mastodon by ear: a tiny yip for a private chat, two dogs for a group, a big woof when someone mentions or replies to you in a group, and panting when your message is sent.</li>
+<li>Arrowing onto a Telegram voice message, or a message with a picture, audio, video or file, plays its own Telegram sound.</li>
+<li>Every Telegram sound can be changed or turned off in "Choose sounds".</li>
+</ul>
+<h3 id="version-3-2">Version 3.2</h3>
+<ul>
+<li>Poll results (Ctrl+V on a poll that's closed, yours, or that you've voted in) open in a read-only text box you can arrow through line by line, instead of a message box: the question, then each answer on its own line, then the totals. Escape closes it.</li>
+<li>Polls now say how many votes each answer got as well as its percentage, in the results, the list and the full post: "Dogs: 12 votes, 60 percent". In polls where people can pick more than one answer, the total says both, like "31 votes from 20 people".</li>
+</ul>
+<h3 id="version-3-1">Version 3.1</h3>
+<ul>
+<li>Fixed: a quoted post now reads as "Quoting Sam: what Sam said", in the list and in the full post, instead of "RE:" and a web address. If it can't be shown, Bark Park says so.</li>
+<li>Settings window: Ctrl+Shift+S.</li>
+<li>New choices: start where you left off, hide boosts, and remove emojis from posts and names (also in the View menu).</li>
+<li>Telegram: Ctrl+M plays voice messages, audio and video, shows pictures, and saves other files to Downloads. Messages with media, and voice messages, have their own sounds.</li>
+<li>Telegram groups: Ctrl+Shift+N makes one; Ctrl+Shift+G shows the members and lets you add, remove, make admins, rename and leave.</li>
+<li>Telegram pins: Ctrl+Shift+I pins or unpins, Ctrl+Shift+L lists pinned messages.</li>
+<li>Telegram blocking: Ctrl+Shift+B asks, then blocks and deletes your copy of the chat. Ctrl+Shift+U lists blocked people, to unblock.</li>
+<li>Ctrl+Shift+T now goes both ways: to your Telegram chats, and from Telegram back to the Mastodon buffer you were in.</li>
+<li>Safety: files fetched for playing are only ever saved as picture, sound or video files.</li>
+<li>Fixed: Ctrl+Shift+H no longer always hides the person. It asks what to filter: type a word or phrase (like Wordle), pick one of the post's hashtags, or pick the person. Choose it again to unhide. Ctrl+Shift+U now lists hidden words and hashtags too, so you can undo them.</li>
+</ul>
+<h3 id="version-3-0">Version 3.0</h3>
+<ul>
+<li>Telegram, first part. Sign in from the new Telegram menu with your own api_id and api_hash from my.telegram.org. Your chats (people, bots and groups) are in the "Telegram chats" buffer (Ctrl+Shift+T). Enter opens a chat, Ctrl+P writes to it, Ctrl+R replies, Ctrl+O loads older messages. New messages arrive by themselves, and Ctrl+A reads them aloud.</li>
+<li>Not yet: playing or sending voice messages, audio, video and pictures, and channels.</li>
+<li>Bark Park uses the Telegram API and is part of the Telegram ecosystem. It is not made by Telegram.</li>
+</ul>
+<h3 id="version-2-3">Version 2.3</h3>
+<ul>
+<li>New keys for the person on the selected row: Ctrl+Shift+F follows or unfollows, Ctrl+Shift+B blocks or unblocks (it asks before blocking), Ctrl+Shift+M mutes or unmutes, and Ctrl+Shift+H filters (hides) or unfilters. On a boost, Bark Park asks which person.</li>
+<li>Ctrl+Shift+U lists everyone you have blocked, muted or filtered, so you can undo it after their posts are gone.</li>
+</ul>
+<h3 id="version-2-2">Version 2.2</h3>
+<ul>
+<li>Pictures now show inside the list, under their posts, so scrolling the list is like scrolling a feed (up to three per post, videos get a play mark). Turn this off with "Pictures in the list" in Options. The picture box beside the full post is used only for the dog in fun mode.</li>
+<li>Fixed: in the menu bar, Left and Right now move from menu to menu straight away. Before, they changed buffers until you had opened a menu with Up or Down.</li>
+</ul>
+<h3 id="version-2-1">Version 2.1</h3>
+<ul>
+<li>F1 opens the list of keyboard keys as a text file (Keyboard keys.txt, in the Bark Park folder in AppData), one key and what it does on each line, instead of a message box. Close the window to come back.</li>
+</ul>
+<h3 id="version-2-0">Version 2.0</h3>
+<ul>
+<li>Audio and video now play with Windows' media command interface instead of the WPF player, which would not start on some computers. The file is fetched to a temporary folder first. If Windows can't play it, the default player on the computer opens it.</li>
+<li>Bark Park always opens on your home buffer, even if you have moved it down the list.</li>
+</ul>
+<h3 id="version-1-9">Version 1.9</h3>
+<ul>
+<li>Posts that quote another post by linking to it now show the original post's words in place of the web address ("Quoting Sam: ..."), in the list and in the full post. If the original can't be fetched, the web address stays.</li>
+<li>Playing an attachment that the server hasn't finished processing now says so, instead of showing an error. Bark Park also asks the server again for a file's address before opening the player, and writes any problem to errors.txt in its AppData folder.</li>
+</ul>
+<h3 id="version-1-8">Version 1.8</h3>
+<ul>
+<li>Posts with media have their own sounds: a camera shutter for pictures, a music box for audio, a clapperboard for video. They play once when you arrow onto the post. Change or silence each in Options, Choose sounds.</li>
+<li>Follow requests: if your account is locked, accept or decline people from the Buffers menu.</li>
+<li>Quote posts (Ctrl+Q), on servers that support them (Mastodon 4.5 and newer).</li>
+<li>Make and change lists from the Buffers menu, and add someone to a list from About this person.</li>
+<li>Edit your profile from the Account menu: name, bio, details, pictures, and whether people must ask to follow you.</li>
+<li>Any buffer can start empty each time, so only new things show (Buffers menu).</li>
+<li>View menu: bigger text, and high contrast white on black.</li>
+<li>Fun mode shows a cartoon dog. Bark Park has a paw print icon.</li>
+</ul>
+<h3 id="version-1-7">Version 1.7</h3>
+<ul>
+<li>Polls: they're read with the post, Ctrl+V votes or shows results, and you can add one when writing.</li>
+</ul>
+<h3 id="version-1-6">Version 1.6</h3>
+<ul>
+<li>Ctrl+Shift+P switches between public and private (followers only), while you write.</li>
+<li>On your own post, Ctrl+Shift+P deletes it and posts it again with the other setting, after asking.</li>
+</ul>
+<h3 id="version-1-5">Version 1.5</h3>
+<ul>
+<li>Edit your own posts (Ctrl+E) and delete them (Delete key).</li>
+<li>Move buffers up and down the list (Shift+Left and Shift+Right). The order is remembered.</li>
+</ul>
+<h3 id="version-1-4">Version 1.4</h3>
+<ul>
+<li>Fixed: screen readers announced the last buffer (such as Direct messages) when you switched to another one.</li>
+</ul>
+<h3 id="version-1-3">Version 1.3</h3>
+<ul>
+<li>Bark Park now looks for a new version each time it opens, and asks before installing it.
+  You can turn this off in Options.</li>
+</ul>
+<h3 id="version-1-2">Version 1.2</h3>
+<ul>
+<li>New sounds: a swish when your post is sent, and a dog's squeaky toy for other notifications.</li>
+</ul>
+<h3 id="version-1-1">Version 1.1</h3>
+<ul>
+<li>Posts now say which app they came from, when your server shares it. Turn this off in the View menu.</li>
+</ul>
+<h3 id="version-1-0">Version 1.0</h3>
+<ul>
+<li>Every buffer now updates by itself once a minute, including conversations and searches.
+  Turn "Get new posts automatically" off in Options to stop this.</li>
+</ul>
+<h3 id="version-0-9">Version 0.9</h3>
+<ul>
+<li>New sounds: a little bell for new posts, a screen door for opening and dismissing buffers,
+  and a dog lapping water when you get new or older things.</li>
+</ul>
+<h3 id="version-0-8">Version 0.8</h3>
+<ul>
+<li>Menu choices now say whether they are on or off, or selected or not selected.</li>
+</ul>
+<h3 id="version-0-7">Version 0.7</h3>
+<ul>
+<li>Dog sounds now come with Bark Park for opening, mentions, direct messages, favorites and errors.
+  A dog sound you already have in your Windows Media folder is still used first.</li>
+</ul>
+<h3 id="version-0-6">Version 0.6</h3>
+<ul>
+<li>Boosting a post now plays a real hound howl, which comes with Bark Park (public domain; see sounds/CREDITS.txt).</li>
+</ul>
+<h3 id="version-0-5">Version 0.5</h3>
+<ul>
+<li>Post, reply, boost, favorite and bookmark, with content warnings, visibility and attachments.</li>
+<li>Buffers: Home, Mentions, Notifications, Direct messages, Local, Federated, Favorites, Bookmarks, Sent,
+  Following, Followers, lists, hashtags, people, conversations and search.</li>
+<li>Filters for words, hashtags, people, servers, boosts, replies and media with no description.</li>
+<li>Auto-read for chosen buffers. Fun mode with dog words. Choose your own sound for each event. Pictures and a media player.</li>
+<li>Newest on top or bottom; relative time, clock time, or both.</li>
+<li>Check for updates from the Help menu.</li>
+</ul>
+<p>Press F1 in Bark Park for the list of keys.</p>
+</main>
+</body>
+</html>

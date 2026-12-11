@@ -120,6 +120,8 @@ namespace BarkPark
                     Button(S.TgAdminButton, (s, e) => Admin()));
             Buttons(Button(S.TgBlockButton, (s, e) => Block()), Button(S.TgRenameButton, (s, e) => Rename()),
                     Button(S.TgLeaveButton, (s, e) => LeaveGroup()));
+            Buttons(Button("&Manage this person...", (s, e) => Manage()), Button("Group &permissions...", (s, e) => Permissions()),
+                    Button("S&low mode...", (s, e) => Slow()), Button("&Topics on or off...", (s, e) => TopicsSwitch()));
             var close = Button(S.CloseButton, null, DialogResult.Cancel);
             Buttons(close);
             CancelButton = close;
@@ -202,6 +204,123 @@ namespace BarkPark
                 await _tg.SetAdmin(_key, who.Key, make);
                 return make ? S.TgMadeAdmin(TgText.Name(who.Name)) : S.TgUnmadeAdmin(TgText.Name(who.Name));
             });
+        }
+
+        // ---- looking after the group ----
+
+        static readonly string[] ManageActions =
+        {
+            "Ban from the group",
+            "Let back in, and lift every limit",
+            "Stop them sending messages, for a while",
+            "Let them send text only: no pictures, files, stickers, GIFs, polls or links",
+            "Choose exactly what they may do",
+            "Make an admin, choosing their powers",
+            "Take admin powers away",
+            "Delete everything they wrote in the group",
+            "Report them as spam, with the choice to ban them and delete all they wrote",
+        };
+
+        async void Manage()
+        {
+            var who = Other();
+            if (who == null) return;
+            var name = TgText.Name(who.Name);
+            int pick = TgPickDialog.Choose(this, "Manage " + name, "What do you want to do with " + name + "?", ManageActions);
+            if (pick < 0) return;
+            switch (pick)
+            {
+                case 0:
+                    if (!Sure("Ban " + name + (_tg.IsSupergroup(_key) ? "? They can't come back until you let them in." : "? In a small group this removes them; they can be added again."))) return;
+                    await Do(async () => { await _tg.Ban(_key, who.Key, true); return name + " is banned."; });
+                    break;
+                case 1:
+                    await Do(async () => { await _tg.Ban(_key, who.Key, false); await _tg.Restrict(_key, who.Key, new ChatBannedRightsNone(), null); return name + " can take part again."; });
+                    break;
+                case 2:
+                {
+                    int how = TgPickDialog.Choose(this, "For how long", "Stop " + name + " sending messages for:", new[] { "One hour", "One day", "One week", "For good" });
+                    if (how < 0) return;
+                    var span = how == 0 ? TimeSpan.FromHours(1) : how == 1 ? TimeSpan.FromDays(1) : how == 2 ? TimeSpan.FromDays(7) : (TimeSpan?)null;
+                    await Do(async () => { await _tg.Restrict(_key, who.Key, new[] { TL.ChatBannedRights.Flags.send_messages }, span); return name + " can't send messages" + (how == 3 ? "." : " for " + new[] { "an hour", "a day", "a week" }[how] + "."); });
+                    break;
+                }
+                case 3:
+                    await Do(async () =>
+                    {
+                        await _tg.Restrict(_key, who.Key, new[] { TL.ChatBannedRights.Flags.send_media, TL.ChatBannedRights.Flags.send_stickers, TL.ChatBannedRights.Flags.send_gifs,
+                            TL.ChatBannedRights.Flags.embed_links, TL.ChatBannedRights.Flags.send_polls }, null);
+                        return name + " can send text only.";
+                    });
+                    break;
+                case 4:
+                {
+                    var ticked = TgChecksDialog.Choose(this, "What " + name + " may do", "Tick what " + name + " is allowed to do:", TgRights.PermissionNames, TgRights.PermissionNames.Select(x => true).ToList());
+                    if (ticked == null) return;
+                    var limits = TgRights.Permissions.Where((p, i) => !ticked[i]).ToList();
+                    await Do(async () => { await _tg.Restrict(_key, who.Key, limits, null); return "Saved for " + name + "."; });
+                    break;
+                }
+                case 5:
+                {
+                    var ticked = TgChecksDialog.Choose(this, "Powers for " + name, "Tick what " + name + " may do as an admin:", TgRights.PowerNames, TgRights.PowerNames.Select((x, i) => i != 7 && i != 8).ToList());
+                    if (ticked == null) return;
+                    var powers = TgRights.Powers.Where((p, i) => ticked[i]).ToList();
+                    if (powers.Count == 0) { Speech.Say("Nothing was ticked, so nobody was made an admin."); return; }
+                    await Do(async () => { await _tg.Promote(_key, who.Key, powers, null); return name + " is an admin."; });
+                    break;
+                }
+                case 6:
+                    await Do(async () => { await _tg.Promote(_key, who.Key, new TL.ChatAdminRights.Flags[0], null); return name + " is no longer an admin."; });
+                    break;
+                case 7:
+                    if (!Sure("Delete everything " + name + " wrote in this group? This can't be undone.")) return;
+                    await Do(async () => { await _tg.DeleteAllFrom(_key, who.Key); return "Everything " + name + " wrote is deleted."; }, false);
+                    break;
+                case 8:
+                    await Do(async () =>
+                    {
+                        await _tg.ReportChat(who.Key, TL.ReportReason.Spam, "");
+                        string said = name + " is reported as spam.";
+                        if (Sure("Also ban " + name + " and delete everything they wrote here?"))
+                        {
+                            await _tg.Ban(_key, who.Key, true);
+                            try { await _tg.DeleteAllFrom(_key, who.Key); } catch (Exception) { }
+                            said += " Banned, and what they wrote is deleted.";
+                        }
+                        return said;
+                    });
+                    break;
+            }
+        }
+
+        /// <summary>No limits at all.</summary>
+        class ChatBannedRightsNone : List<TL.ChatBannedRights.Flags> { }
+
+        async void Permissions()
+        {
+            var allowed = _tg.Allowed(_key);
+            var ticked = TgChecksDialog.Choose(this, "What everyone may do", "Tick what every member of the group may do:", TgRights.PermissionNames,
+                TgRights.Permissions.Select(p => allowed.Contains(p)).ToList());
+            if (ticked == null) return;
+            var now = TgRights.Permissions.Where((p, i) => ticked[i]).ToList();
+            await Do(async () => { await _tg.SetAllowed(_key, now); return "Saved. These are the group's rules for everyone."; }, false);
+        }
+
+        async void Slow()
+        {
+            var words = new[] { "Off", "10 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "1 hour" };
+            var seconds = new[] { 0, 10, 30, 60, 300, 900, 3600 };
+            int pick = TgPickDialog.Choose(this, "Slow mode", "How long must people wait between messages?", words);
+            if (pick < 0) return;
+            await Do(async () => { await _tg.SlowMode(_key, seconds[pick]); return pick == 0 ? "Slow mode is off." : "Slow mode: one message every " + words[pick] + "."; }, false);
+        }
+
+        async void TopicsSwitch()
+        {
+            int pick = TgPickDialog.Choose(this, "Topics", "Divide this group into topics?", new[] { "Turn topics on", "Turn topics off" });
+            if (pick < 0) return;
+            await Do(async () => { await _tg.SetForum(_key, pick == 0); return pick == 0 ? "Topics are on." : "Topics are off."; }, false);
         }
 
         async void Block()

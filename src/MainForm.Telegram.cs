@@ -205,6 +205,12 @@ namespace BarkPark
             if (!b.Loaded) await FetchTelegram(b, false);
         }
 
+        /// <summary>A chat's messages, or a topic's.</summary>
+        Task<List<TgMessage>> HistoryOf(TelegramService tg, Timeline b, int before)
+        {
+            return b.Topic != 0 ? tg.TopicHistory(b.Argument, b.Topic, before) : tg.History(b.Argument, before);
+        }
+
         async Task<List<Item>> FetchTelegram(Timeline b, bool quiet)
         {
             if (IsTgSearch(b)) return await FetchTgSearch(b, quiet);
@@ -234,7 +240,7 @@ namespace BarkPark
                 if (b.Kind == "telegram") fresh = nothing;
                 else
                 {
-                    var messages = await tg.History(b.Argument, 0);
+                    var messages = await HistoryOf(tg, b, 0);
                     if (tg != _tg || !_buffers.Contains(b)) return nothing;
                     fresh = b.AddMessages(messages.Select(Item.Of));
                     await TgAddSponsored(tg, b);
@@ -282,7 +288,7 @@ namespace BarkPark
             b.Busy = true;
             try
             {
-                var older = b.AddMessages((await tg.History(b.Argument, b.All.Min(i => i.Message.Id))).Select(Item.Of));
+                var older = b.AddMessages((await HistoryOf(tg, b, b.All.Min(i => i.Message.Id))).Select(Item.Of));
                 if (tg != _tg) return;
                 if (b == _current) { _current.Place = _list.SelectedItem as Item; ShowList(false); }
                 if (older.Count > 0) Sounds.Play("update");
@@ -295,7 +301,7 @@ namespace BarkPark
         /// <summary>Marks a chat as read only when you are actually looking at it.</summary>
         async void MarkSeen(Timeline b)
         {
-            if (_tg == null || b == null || b != _current || b.Kind != "tg" || Form.ActiveForm != this) return;
+            if (_tg == null || b == null || b != _current || b.Kind != "tg" || b.Topic != 0 || Form.ActiveForm != this) return;
             var newest = b.All.Where(i => !i.Message.Mine && !i.Message.Sponsored).Select(i => i.Message.Id).DefaultIfEmpty(0).Max();
             TgChat chat;
             if (newest == 0 || !_tgChats.TryGetValue(b.Argument, out chat) || chat.Unread == 0) return;
@@ -326,6 +332,14 @@ namespace BarkPark
                 buffer.AddMessages(new[] { item });
                 if (buffer == _current) { ShowList(true); MarkSeen(buffer); }
             }
+            // A topic of this group that is open shows its own messages as well.
+            if (m.TopicId != 0)
+                foreach (var tb in _buffers.Where(x => x.Kind == "tg" && x.Topic == m.TopicId && x.Argument == m.ChatKey).ToList())
+                {
+                    if (tb.All.Any(i => i.Message.Id == m.Id)) continue;
+                    tb.AddMessages(new[] { Item.Of(m) });
+                    if (tb == _current) ShowList(true);
+                }
             var list = _buffers.FirstOrDefault(b => b.Key == "telegram");
             if (list != null)
             {
@@ -459,8 +473,11 @@ namespace BarkPark
             string unsent;
             using (var d = new TgMessageDialog(title, async (words, file) =>
             {
-                int replyTo = to == null ? 0 : to.Id;
+                // In a topic, what you write goes into that topic.
+                int topic = _current != null && _current.Kind == "tg" && _current.Argument == key ? _current.Topic : 0;
+                int replyTo = to != null ? to.Id : topic;
                 var sent = file == null ? await tg.Send(key, words, replyTo) : await tg.SendFile(key, file, words, replyTo);
+                if (topic != 0 && sent.TopicId == 0) sent.TopicId = topic;
                 if (tg == _tg) Arrived(sent);
             }, async () => { try { await tg.SendTyping(key); } catch (Exception) { } }, draft: draft, drafts: true))
             {
