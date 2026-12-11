@@ -67,6 +67,7 @@ namespace BarkPark
             // Everything that speaks needs its window handle, even with nothing to see.
             if (!IsHandleCreated) CreateHandle();
             foreach (var c in new Control[] { _status, _list, _bufferList, _full }) { var handle = c.Handle; }
+            ApplyKeys(false);
             if (_settings.KeepWindowOpen) { Show(); return; }
             BeginInvoke((Action)(() => { StartOnce(); SayRunning(); }));
         }
@@ -125,7 +126,12 @@ namespace BarkPark
         {
             if (_keys == null) return;
             var failed = _keys.Apply(_settings);
-            if (failed.Count > 0) MessageBox.Show(DialogOwner, S.KeysRefused(failed.Select(S.HkName).ToList()), S.AppName);
+            if (failed.Count > 0)
+            {
+                var words = S.KeysRefused(failed.Select(S.HkName).ToList());
+                // At start nobody is waiting at the window, so it is said, not put in a box that holds everything up.
+                if (say) MessageBox.Show(DialogOwner, words, S.AppName); else Speech.Say(words);
+            }
             else if (say) Speech.Say(S.KeysReady);
         }
 

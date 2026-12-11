@@ -35,6 +35,9 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Delete deletes a chat or leaves a group, Shift+Delete deletes one message, Ctrl+Shift+B blocks. Each asks first.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.12
+- Fixed: the keys that work in any program did nothing until you changed a setting. They now work as soon as Bark Park opens. If Windows or another program already uses one of them, Bark Park says so at start.
+
 ## Version 3.11
 - Bark Park now stays hidden when it opens, with a tray icon (by the clock). Chris Reagan asked for this. Press Windows+Control+Alt+B from any program to show or hide the window, or use the tray icon, or start Bark Park again. The close button hides the window instead of ending Bark Park: choose Exit in the Account menu, or on the tray icon, to end it. If you'd like the window open as before, turn on "Keep the Bark Park window open" in Settings (Control+Shift+S) or the Options menu.
 - Keys that work in any program, with the window hidden or not: Windows+Control+Alt plus Down arrow and Up arrow for the next and previous post (it is spoken), Right arrow and Left arrow for the next and previous buffer, N to write a new post and R to reply. The writing window comes to the front, and when you send or cancel you are back in the program you were in.
