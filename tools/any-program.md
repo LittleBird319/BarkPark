@@ -56,6 +56,37 @@ The keys, each pressed together with Windows, Control and Alt. Every one can be 
 - Windows+Control+Alt+P: pin or unpin the Telegram message
 - Windows+Control+Alt+D: show the pinned Telegram messages
 - Windows+Control+Alt+G: telegram group: members and settings
+- Windows+Control+Alt+Period: telegram: people you have blocked
+- Windows+Control+Alt+Tab: stop the Telegram voice message that is playing
+- Windows+Control+Alt+Minus: sign in to Mastodon
+- Windows+Control+Alt+Equals: edit your Mastodon profile
+- Windows+Control+Alt+Semicolon: sign out of Mastodon
+- Windows+Control+Alt+Quote: sign in to Telegram
+- Windows+Control+Alt+Backtick: sign out of Telegram
+- Windows+Control+Alt+Left bracket: move this buffer up the list
+- Windows+Control+Alt+Right bracket: move this buffer down the list
+- Windows+Control+Alt+Backslash: start this buffer empty, on or off
+- Windows+Control+Alt+Number pad 0: newest posts at the top or at the bottom
+- Windows+Control+Alt+Number pad 1: change how times are shown
+- Windows+Control+Alt+Number pad 2: hide boosts, on or off
+- Windows+Control+Alt+Number pad 3: hide emojis, on or off
+- Windows+Control+Alt+Number pad 4: say which app a post was sent with, on or off
+- Windows+Control+Alt+Number pad 5: change the text size
+- Windows+Control+Alt+Number pad 6: high contrast, on or off
+- Windows+Control+Alt+Number pad 7: sounds, on or off
+- Windows+Control+Alt+Number pad 8: pictures, on or off
+- Windows+Control+Alt+Number pad 9: pictures inside posts, on or off
+- Windows+Control+Alt+Number pad plus: fun mode, on or off
+- Windows+Control+Alt+Number pad minus: fetch new posts by itself, on or off
+- Windows+Control+Alt+Number pad times: check for a new version at start, on or off
+- Windows+Control+Alt+Number pad divide: start with Windows, on or off
+- Windows+Control+Alt+Number pad point: keep the window open, on or off
+- Windows+Control+Alt+F13: keys that work in any program, on or off
+- Windows+Control+Alt+F14: choose the sounds
+- Windows+Control+Alt+F15: open the sound folder
+- Windows+Control+Alt+F16: filters
+- Windows+Control+Alt+F17: check for a new version
+- Windows+Control+Alt+F18: about Bark Park
 - Windows+Control+Alt+Comma: topics of the Telegram group
 - Windows+Control+Alt+Slash: report spam or abuse in Telegram
 - Windows+Control+Alt+0: new Telegram group
@@ -69,4 +100,4 @@ The keys, each pressed together with Windows, Control and Alt. Every one can be 
 - Windows+Control+Alt+8: go to buffer number 8
 - Windows+Control+Alt+9: go to buffer number 9
 
-Buffer keys 1 to 9 go to the buffer in that place in the list. Everything that works on the post or message you are on (boost, favorite, quote, edit, delete, vote, follow, block, mute, search, refresh, lists, Telegram chats, voice messages, pins, topics, reporting and group tools) opens its window in front of the program you are in, and when you are done you are back where you were.
+Buffer keys 1 to 9 go to the buffer in that place in the list. Everything the window can do has a key, including the switches in the View and Options menus. A window a key opens comes to the front, and when you are done you are back in the program you were in. Laptops without a number pad can give those actions other keys in Options, "Choose the keys for any program".

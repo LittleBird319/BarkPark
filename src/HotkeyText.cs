@@ -24,7 +24,8 @@ namespace BarkPark
             "managelists", "followedtags", "requests", "settings", "choosekeys", "help",
             "quit", "tgchats", "tgvoice", "tgspeed", "tgfirstunread", "tgpin",
             "tgpinned", "tggroup", "tgtopics", "tgreport", "tgnewgroup", "buffer1", "buffer2", "buffer3",
-            "buffer4", "buffer5", "buffer6", "buffer7", "buffer8", "buffer9"
+            "buffer4", "buffer5", "buffer6", "buffer7", "buffer8", "buffer9",
+            "tgblocked", "tgstop", "signin", "profile", "signout", "tgsignin", "tgsignout", "moveup", "movedown", "startempty", "neworder", "times", "hideboosts", "noemojis", "showapp", "textsize", "contrast", "sounds", "pictures", "inlinepictures", "fun", "autofetch", "checkatstart", "startwithwindows", "keepopen", "globalkeys", "choosesounds", "soundfolder", "filters", "checkupdate", "about"
         };
 
         static readonly Dictionary<string, int> Codes = MakeCodes();
@@ -37,6 +38,7 @@ namespace BarkPark
             for (int i = 1; i <= 12; i++) c["F" + i] = 0x6F + i;
             c["Up"] = 0x26; c["Down"] = 0x28; c["Left"] = 0x25; c["Right"] = 0x27;
             c["Home"] = 0x24; c["End"] = 0x23; c["PageUp"] = 0x21; c["PageDown"] = 0x22;
+            c["Num0"] = 0x60; c["Num1"] = 0x61; c["Num2"] = 0x62; c["Num3"] = 0x63; c["Num4"] = 0x64; c["Num5"] = 0x65; c["Num6"] = 0x66; c["Num7"] = 0x67; c["Num8"] = 0x68; c["Num9"] = 0x69; c["NumPlus"] = 0x6B; c["NumMinus"] = 0x6D; c["NumMultiply"] = 0x6A; c["NumDivide"] = 0x6F; c["NumDecimal"] = 0x6E; c["Minus"] = 0xBD; c["Equals"] = 0xBB; c["Semicolon"] = 0xBA; c["Quote"] = 0xDE; c["Backquote"] = 0xC0; c["LeftBracket"] = 0xDB; c["RightBracket"] = 0xDD; c["Backslash"] = 0xDC; for (int i = 13; i <= 24; i++) c["F" + i] = 0x6F + i;
             c["Comma"] = 0xBC; c["Slash"] = 0xBF; c["Period"] = 0xBE; c["Tab"] = 0x09; c["Backspace"] = 0x08; c["Insert"] = 0x2D; c["Delete"] = 0x2E; c["Space"] = 0x20; c["Enter"] = 0x0D;
             return c;
         }
@@ -45,8 +47,9 @@ namespace BarkPark
         public static readonly string[] KeyNames =
             Enumerable.Range('A', 26).Select(c => ((char)c).ToString())
             .Concat(Enumerable.Range('0', 10).Select(c => ((char)c).ToString()))
-            .Concat(Enumerable.Range(1, 12).Select(i => "F" + i))
-            .Concat(new[] { "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Insert", "Delete", "Backspace", "Tab", "Comma", "Period", "Slash", "Space", "Enter" })
+            .Concat(Enumerable.Range(1, 24).Select(i => "F" + i))
+            .Concat(new[] { "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Insert", "Delete", "Backspace", "Tab", "Comma", "Period", "Slash", "Minus", "Equals", "Semicolon", "Quote", "Backquote", "LeftBracket", "RightBracket", "Backslash", "NumPlus", "NumMinus", "NumMultiply", "NumDivide", "NumDecimal", "Space", "Enter" })
+            .Concat(Enumerable.Range(0, 10).Select(i => "Num" + i))
             .ToArray();
 
         /// <summary>The words for a key: "Up" is "Up arrow".</summary>
@@ -60,7 +63,15 @@ namespace BarkPark
                 case "Right": return "Right arrow";
                 case "PageUp": return "Page Up";
                 case "PageDown": return "Page Down";
-                default: return key;
+                case "NumPlus": return "Number pad plus";
+                case "NumMinus": return "Number pad minus";
+                case "NumMultiply": return "Number pad times";
+                case "NumDivide": return "Number pad divide";
+                case "NumDecimal": return "Number pad point";
+                case "LeftBracket": return "Left bracket";
+                case "RightBracket": return "Right bracket";
+                case "Backquote": return "Backtick";
+                default: return key.Length == 4 && key.StartsWith("Num") && char.IsDigit(key[3]) ? "Number pad " + key[3] : key;
             }
         }
 
@@ -119,6 +130,37 @@ namespace BarkPark
                 case "tgpin": key = "P"; break;
                 case "tgpinned": key = "D"; break;
                 case "tggroup": key = "G"; break;
+                case "tgblocked": key = "Period"; break;
+                case "tgstop": key = "Tab"; break;
+                case "signin": key = "Minus"; break;
+                case "profile": key = "Equals"; break;
+                case "signout": key = "Semicolon"; break;
+                case "tgsignin": key = "Quote"; break;
+                case "tgsignout": key = "Backquote"; break;
+                case "moveup": key = "LeftBracket"; break;
+                case "movedown": key = "RightBracket"; break;
+                case "startempty": key = "Backslash"; break;
+                case "neworder": key = "Num0"; break;
+                case "times": key = "Num1"; break;
+                case "hideboosts": key = "Num2"; break;
+                case "noemojis": key = "Num3"; break;
+                case "showapp": key = "Num4"; break;
+                case "textsize": key = "Num5"; break;
+                case "contrast": key = "Num6"; break;
+                case "sounds": key = "Num7"; break;
+                case "pictures": key = "Num8"; break;
+                case "inlinepictures": key = "Num9"; break;
+                case "fun": key = "NumPlus"; break;
+                case "autofetch": key = "NumMinus"; break;
+                case "checkatstart": key = "NumMultiply"; break;
+                case "startwithwindows": key = "NumDivide"; break;
+                case "keepopen": key = "NumDecimal"; break;
+                case "globalkeys": key = "F13"; break;
+                case "choosesounds": key = "F14"; break;
+                case "soundfolder": key = "F15"; break;
+                case "filters": key = "F16"; break;
+                case "checkupdate": key = "F17"; break;
+                case "about": key = "F18"; break;
                 case "tgtopics": key = "Comma"; break;
                 case "tgreport": key = "Slash"; break;
                 case "tgnewgroup": key = "0"; break;

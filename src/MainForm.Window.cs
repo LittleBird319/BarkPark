@@ -214,6 +214,37 @@ namespace BarkPark
                     case "tgpin": TgPin(); break;
                     case "tgpinned": TgShowPinned(); break;
                     case "tggroup": TgGroup(); break;
+                    case "tgblocked": TgBlockedList(); break;
+                    case "tgstop": if (!TgStopPlaying()) Speech.Say(S.NothingHere); break;
+                    case "signin": DoSignIn(); break;
+                    case "profile": EditProfile(); break;
+                    case "signout": DoSignOut(); break;
+                    case "tgsignin": TgSignIn(); break;
+                    case "tgsignout": TgSignOut(); break;
+                    case "moveup": MoveBuffer(-1); break;
+                    case "movedown": MoveBuffer(1); break;
+                    case "startempty": ToggleStartEmpty(); break;
+                    case "neworder": SetOrder(!_settings.NewestAtBottom); break;
+                    case "times": SetTimes((TimeStyle)((_settings.Times + 1) % 3)); break;
+                    case "hideboosts": Flip(S.MenuHideBoosts, () => _settings.HideBoosts, on => { _settings.HideBoosts = on; RedrawInPlace(); }); break;
+                    case "noemojis": Flip(S.MenuNoEmojis, () => _settings.NoEmojis, on => { _settings.NoEmojis = on; Emoji.Hide = on; Retitle(); }); break;
+                    case "showapp": Flip(S.MenuShowApp, () => !_settings.NoApp, on => { _settings.NoApp = !on; Redraw(); }); break;
+                    case "textsize": SetTextSize((_settings.TextSize + 1) % 3); break;
+                    case "contrast": Flip(S.MenuContrast, () => _settings.HighContrast, on => { _settings.HighContrast = on; Look.High = on; Look.Theme(this); }); break;
+                    case "sounds": Flip(S.MenuSounds, () => !_settings.NoSounds, on => _settings.NoSounds = !on); break;
+                    case "pictures": Flip(S.MenuPictures, () => !_settings.NoPictures, on => { _settings.NoPictures = !on; Redraw(); }); break;
+                    case "inlinepictures": Flip(S.MenuInlinePictures, () => !_settings.NoInlinePictures, on => { _settings.NoInlinePictures = !on; Redraw(); }); break;
+                    case "fun": Flip(S.MenuFun, () => _settings.Fun, on => { _settings.Fun = on; S.Fun = on; Retitle(); }); break;
+                    case "autofetch": Flip(S.MenuAutoFetch, () => !_settings.NoAutoFetch, on => _settings.NoAutoFetch = !on); break;
+                    case "checkatstart": Flip(S.MenuCheckAtStart, () => !_settings.NoUpdateCheck, on => _settings.NoUpdateCheck = !on); break;
+                    case "startwithwindows": Flip(S.MenuStartWithWindows, () => StartWithWindows.On, on => StartWithWindows.Set(on)); break;
+                    case "keepopen": Flip(S.MenuKeepOpen, () => _settings.KeepWindowOpen, on => _settings.KeepWindowOpen = on); break;
+                    case "globalkeys": Flip(S.MenuGlobalKeys, () => !_settings.NoGlobalKeys, on => { _settings.NoGlobalKeys = !on; ApplyKeys(false); }); break;
+                    case "choosesounds": using (var d = new SoundsDialog(_settings)) d.ShowDialog(DialogOwner); SaveSettings(); break;
+                    case "soundfolder": OpenSoundFolder(); break;
+                    case "filters": EditFilters(); break;
+                    case "checkupdate": var checking = CheckUpdate(true); break;
+                    case "about": MessageBox.Show(DialogOwner, S.About(Mastodon.Version), S.AppName); break;
                     case "tgtopics": TgTopics(); break;
                     case "tgreport": TgReport(); break;
                     case "tgnewgroup": TgNewGroup(); break;
@@ -243,6 +274,17 @@ namespace BarkPark
             _list.SelectedIndex = to;
             var item = _list.SelectedItem as Item;
             if (item != null) Speech.Say(item.Line(DateTime.UtcNow));
+        }
+
+        /// <summary>A switch of the Options or View menu, turned from a key.</summary>
+        void Flip(string menuText, Func<bool> get, Action<bool> set)
+        {
+            bool now = !get();
+            set(now);
+            SaveSettings();
+            MenuChanged();
+            var name = menuText.Replace("&", "");
+            Speech.Say(now ? S.On(name) : S.Off(name));
         }
 
         /// <summary>The first or the last post of the buffer, said.</summary>
