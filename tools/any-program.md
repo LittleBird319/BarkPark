@@ -81,12 +81,12 @@ The keys, each pressed together with Windows, Control and Alt. Every one can be 
 - Windows+Control+Alt+Number pad times: check for a new version at start, on or off
 - Windows+Control+Alt+Number pad divide: start with Windows, on or off
 - Windows+Control+Alt+Number pad point: keep the window open, on or off
-- Windows+Control+Alt+F13: keys that work in any program, on or off
-- Windows+Control+Alt+F14: choose the sounds
-- Windows+Control+Alt+F15: open the sound folder
-- Windows+Control+Alt+F16: filters
-- Windows+Control+Alt+F17: check for a new version
-- Windows+Control+Alt+F18: about Bark Park
+- No key to start with: keys that work in any program, on or off (so one slip can't turn them all off; give it a key in Options if you want one)
+- Windows+Control+Alt+Num Lock: choose the sounds
+- Windows+Control+Alt+Print Screen: open the sound folder
+- Windows+Control+Alt+Escape: filters
+- Windows+Control+Alt+Pause: check for a new version
+- Windows+Control+Alt+Scroll Lock: about Bark Park
 - Windows+Control+Alt+Comma: topics of the Telegram group
 - Windows+Control+Alt+Slash: report spam or abuse in Telegram
 - Windows+Control+Alt+0: new Telegram group

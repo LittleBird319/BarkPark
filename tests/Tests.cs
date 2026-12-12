@@ -46,6 +46,8 @@ static partial class Tests
         var seenKeys = new HashSet<string>();
         foreach (var action in HotkeyText.Actions)
         {
+            // One action ("keys for any program, on or off") is left without keys until you choose some.
+            if (HotkeyText.Default(action) == "") { Equal("globalkeys", action, "only one action starts with no key"); continue; }
             Check(HotkeyText.TryParse(HotkeyText.Default(action), out hm, out hv), "standard key for " + action);
             Check(seenKeys.Add(HotkeyText.Default(action)), "standard keys differ: " + action);
         }
