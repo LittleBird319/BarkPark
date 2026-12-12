@@ -164,6 +164,56 @@ namespace BarkPark
                 jobs.Add(job.ContinueWith(t => { if (t.Result != null && t.Result.Account != null) target.Linked = t.Result; }));
             }
             if (jobs.Count > 0) await Task.WhenAny(Task.WhenAll(jobs), Task.Delay(6000)).ConfigureAwait(false);
+            await FillInner(api, items).ConfigureAwait(false);
+        }
+
+        static readonly Dictionary<string, Task<Status>> KnownById = new Dictionary<string, Task<Status>>();
+
+        /// <summary>
+        /// A post that quotes a post that itself quotes another: the server gives only the number of the
+        /// inner one (or only its web address), so fetch it. Goes down a few levels.
+        /// </summary>
+        static async Task FillInner(Mastodon api, List<Item> items)
+        {
+            for (int round = 0; round < 3; round++)
+            {
+                var jobs = new List<Task>();
+                foreach (var post in items.Select(i => i.Post).Where(p => p != null).Take(40))
+                {
+                    var outer = post.Quote != null && post.Quote.QuotedStatus != null ? post.Quote.QuotedStatus : post.Linked;
+                    for (int depth = 0; outer != null && depth < 4; depth++)
+                    {
+                        var at = outer;
+                        if (at.Quote != null && at.Quote.QuotedStatus == null && at.Quote.State == "accepted" && !string.IsNullOrEmpty(at.Quote.QuotedStatusId))
+                        {
+                            var id = at.Quote.QuotedStatusId;
+                            Task<Status> job;
+                            lock (KnownById)
+                            {
+                                if (!KnownById.TryGetValue(id, out job)) KnownById[id] = job = Task.Run(() => api.GetStatus(id));
+                            }
+                            jobs.Add(job.ContinueWith(t => { if (t.Result != null && t.Result.Account != null) at.Quote.QuotedStatus = t.Result; }));
+                        }
+                        else if (at.Quote == null && at.Linked == null)
+                        {
+                            var url = PostText.LinkedAddress(at);
+                            if (url != null)
+                            {
+                                Task<Status> job;
+                                lock (Known)
+                                {
+                                    if (!Known.TryGetValue(url, out job))
+                                        Known[url] = job = Task.Run(async () => { try { return await api.Resolve(url).ConfigureAwait(false); } catch (Exception) { return null; } });
+                                }
+                                jobs.Add(job.ContinueWith(t => { if (t.Result != null && t.Result.Account != null) at.Linked = t.Result; }));
+                            }
+                        }
+                        outer = at.Quote != null && at.Quote.QuotedStatus != null ? at.Quote.QuotedStatus : at.Linked;
+                    }
+                }
+                if (jobs.Count == 0) return;
+                await Task.WhenAny(Task.WhenAll(jobs), Task.Delay(6000)).ConfigureAwait(false);
+            }
         }
 
         public async Task<List<Item>> Load(Mastodon api, string myId, bool asked = true)

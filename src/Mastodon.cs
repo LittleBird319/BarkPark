@@ -38,7 +38,7 @@ namespace BarkPark
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "3.14";
+        public const string Version = "3.15";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".
@@ -133,6 +133,13 @@ namespace BarkPark
         {
             var found = await Get<SearchResult>("/api/v2/search?q=" + Uri.EscapeDataString(url) + "&resolve=true&type=statuses&limit=1").ConfigureAwait(false);
             return found == null || found.Statuses == null ? null : found.Statuses.FirstOrDefault();
+        }
+
+        /// <summary>One post by its number, or null when it can't be had.</summary>
+        public async Task<Status> GetStatus(string id)
+        {
+            try { return await Get<Status>("/api/v1/statuses/" + Uri.EscapeDataString(id)).ConfigureAwait(false); }
+            catch (Exception) { return null; }
         }
 
         public async Task<T> Get<T>(string path) { return Read<T>((await Get(path).ConfigureAwait(false)).Body); }

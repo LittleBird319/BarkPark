@@ -145,6 +145,8 @@ namespace BarkPark
     {
         [DataMember(Name = "state")] public string State;
         [DataMember(Name = "quoted_status")] public Status QuotedStatus;
+        /// <summary>Servers show a quote inside a quote only by its number.</summary>
+        [DataMember(Name = "quoted_status_id")] public string QuotedStatusId;
     }
 
     /// <summary>A post as it was typed, for editing.</summary>

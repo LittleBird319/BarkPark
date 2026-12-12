@@ -38,6 +38,9 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Group admins: Ctrl+Shift+G, then "Manage this person" bans, restricts for a while, lets someone send only text, chooses exactly what they may do, makes an admin with chosen powers, deletes everything they wrote or reports them as spam. "Group permissions" sets what every member may do, "Slow mode" sets the wait between messages, and "Topics on or off" divides the group into topics.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.15
+- A post that quotes a post that itself quotes another now shows both. Before, you heard only the first quote: if Josh quoted Liam and you quoted Josh, you heard your words and Josh's but not Liam's. Now you hear "Quoting Josh: what Josh said. Josh was quoting Liam: what Liam said." This goes down a few levels. If the inner post can't be loaded or shown, it says so.
+
 ## Version 3.14
 - New Mastodon posts, notifications and messages now come in at once. Bark Park keeps a live connection to your server, which says "something new" the moment it happens, and the Home, Notifications and Messages buffers are fetched right away, with the same sounds and auto-read as before. The check every minute is still there for the other buffers, such as lists and the local timeline, and as a back-up if the live connection drops. Telegram already came in at once. "Fetch new posts by itself" in Options turns both off.
 

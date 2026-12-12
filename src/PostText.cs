@@ -1,6 +1,7 @@
 // Bark Park - turning a post into words to read.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -237,24 +238,53 @@ namespace BarkPark
             return post.Quote != null && post.Quote.QuotedStatus != null ? post.Quote.QuotedStatus : post.Linked;
         }
 
-        /// <summary>"Quoting Sam: what Sam said", why it can't be shown, or "" when nothing is quoted.</summary>
+        /// <summary>What a quoted post says, on one line.</summary>
+        static string Said(Status quote, DateTime nowUtc)
+        {
+            var said = !string.IsNullOrWhiteSpace(quote.SpoilerText)
+                ? S.ContentWarning(OneLine(quote.SpoilerText).TrimEnd('.')) + "."
+                : OneLine(Words(quote));
+            if (string.IsNullOrWhiteSpace(quote.SpoilerText))
+            {
+                var media = Attachments(quote);
+                if (media.Length > 0) said += (said.Length > 0 ? " " : "") + media;
+                var poll = PollLine(quote.Poll, nowUtc);
+                if (poll.Length > 0) said += (said.Length > 0 ? " " : "") + poll;
+            }
+            return Emoji.Clean(said, quote.Emojis);
+        }
+
+        /// <summary>
+        /// "Quoting Sam: what Sam said", why it can't be shown, or "" when nothing is quoted.
+        /// A quote of a quote goes on: "Sam was quoting Pat: what Pat said".
+        /// </summary>
         static string Quoted(Status post, DateTime nowUtc)
         {
             var quote = QuoteOf(post);
             if (quote != null && quote.Account != null)
             {
-                var said = !string.IsNullOrWhiteSpace(quote.SpoilerText)
-                    ? S.ContentWarning(OneLine(quote.SpoilerText).TrimEnd('.')) + "."
-                    : OneLine(Words(quote));
-                if (string.IsNullOrWhiteSpace(quote.SpoilerText))
+                var parts = new List<string>();
+                var said = Said(quote, nowUtc);
+                parts.Add(S.Quoting(OneLine(quote.Account.Name)) + (said.Length > 0 ? ": " + said : ""));
+                var outer = quote;
+                for (int depth = 0; depth < 4; depth++)
                 {
-                    var media = Attachments(quote);
-                    if (media.Length > 0) said += (said.Length > 0 ? " " : "") + media;
-                    var poll = PollLine(quote.Poll, nowUtc);
-                    if (poll.Length > 0) said += (said.Length > 0 ? " " : "") + poll;
+                    var inner = QuoteOf(outer);
+                    var name = OneLine(outer.Account.Name);
+                    if (inner != null && inner.Account != null)
+                    {
+                        said = Said(inner, nowUtc);
+                        parts.Add(S.WasQuoting(name) + " " + OneLine(inner.Account.Name) + (said.Length > 0 ? ": " + said : ""));
+                        outer = inner;
+                        continue;
+                    }
+                    if (outer.Quote != null) parts.Add(S.WasQuotingNothing(name, outer.Quote.State));
+                    break;
                 }
-                said = Emoji.Clean(said, quote.Emojis);
-                return S.Quoting(OneLine(quote.Account.Name)) + (said.Length > 0 ? ": " + said : "");
+                var text = new StringBuilder();
+                for (int i = 0; i < parts.Count; i++)
+                    text.Append(i > 0 ? " " : "").Append(i < parts.Count - 1 ? Ended(parts[i]) : parts[i]);
+                return text.ToString();
             }
             if (post.Quote != null) return post.Quote.State == "pending" ? S.QuotePending : S.QuoteGone;
             return QuoteStandIn.IsMatch(post.Content ?? "") ? S.QuoteNotLoaded : "";

@@ -152,6 +152,11 @@ namespace BarkPark
         public const string NoQuoteDirect = "A direct message can't be quoted.";
         public static string QuoteTitle(string who) { return "Quote " + who; }
         public static string Quoting(string who) { return "Quoting " + who; }
+        public static string WasQuoting(string who) { return who + " was quoting"; }
+        public static string WasQuotingNothing(string who, string state)
+        {
+            return who + " was quoting " + (state == "pending" ? "a post that is waiting for its writer to approve it" : state == "accepted" ? "a post that couldn't be loaded" : "a post that can't be shown");
+        }
         public const string QuotePending = "Quoting a post that is waiting for its writer to approve it";
         public const string QuoteGone = "Quoting a post that can't be shown";
         public const string QuoteNotLoaded = "Quoting a post that couldn't be loaded";

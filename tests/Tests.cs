@@ -292,6 +292,13 @@ static partial class Tests
         Check(PostText.LinkedAddress(quoted) == null, "a taken-back quote is not fetched another way");
         quoted.Quote = null;
         Equal("sam: Hi Quoting a post that couldn't be loaded.", PostText.Line(quoted, now, TimeStyle.Ago, false), "quote not fetched");
+        var liam = new Status { Content = "<p>Original</p>", Account = new Account { Id = "4", Username = "liam", Acct = "liam", DisplayName = "Liam" } };
+        var josh = new Status { Content = "<p>Josh says</p>", Account = new Account { Id = "3", Username = "josh", Acct = "josh", DisplayName = "Josh" }, Quote = new QuoteRef { State = "accepted", QuotedStatusId = "77" } };
+        var jodie = new Status { Content = "<p>Jodie says</p>", Account = new Account { Id = "5", Username = "jodie", Acct = "jodie", DisplayName = "Jodie" }, Quote = new QuoteRef { State = "accepted", QuotedStatus = josh } };
+        Equal("Jodie: Jodie says Quoting Josh: Josh says. Josh was quoting a post that couldn't be loaded.", PostText.Line(jodie, now, TimeStyle.Ago, false), "inner quote not fetched yet");
+        josh.Quote.QuotedStatus = liam;
+        Equal("Jodie: Jodie says Quoting Josh: Josh says. Josh was quoting Liam: Original.", PostText.Line(jodie, now, TimeStyle.Ago, false), "quote of a quote shows both");
+        Check(PostText.Full(jodie, now, TimeStyle.Ago, false).Contains("Josh was quoting Liam: Original"), "full post shows both quotes");
         Check(PostText.LinkedAddress(new Status { Content = "<p><a href=\"https://bsky.app/profile/pat.bsky.social/post/3kabc\">x</a></p>" }) != null, "Bluesky post address");
 
         var party = "\uD83C\uDF89";
