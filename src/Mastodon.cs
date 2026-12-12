@@ -21,7 +21,7 @@ namespace BarkPark
         public MastodonException(string message, int code) : base(message) { Code = code; }
     }
 
-    public class Mastodon
+    public partial class Mastodon
     {
         public const string Scopes = "read write follow";
         readonly HttpClient _http;
@@ -31,13 +31,14 @@ namespace BarkPark
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             BaseUrl = baseUrl.TrimEnd('/');
+            _token = token;
             _http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BarkPark/" + Version);
             if (!string.IsNullOrEmpty(token))
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        public const string Version = "3.13";
+        public const string Version = "3.14";
 
         /// <summary>
         /// Accepts "mastodon.social", "https://mastodon.social/@name" or "@name@mastodon.social".

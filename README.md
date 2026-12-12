@@ -38,6 +38,9 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Group admins: Ctrl+Shift+G, then "Manage this person" bans, restricts for a while, lets someone send only text, chooses exactly what they may do, makes an admin with chosen powers, deletes everything they wrote or reports them as spam. "Group permissions" sets what every member may do, "Slow mode" sets the wait between messages, and "Topics on or off" divides the group into topics.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.14
+- New Mastodon posts, notifications and messages now come in at once. Bark Park keeps a live connection to your server, which says "something new" the moment it happens, and the Home, Notifications and Messages buffers are fetched right away, with the same sounds and auto-read as before. The check every minute is still there for the other buffers, such as lists and the local timeline, and as a back-up if the live connection drops. Telegram already came in at once. "Fetch new posts by itself" in Options turns both off.
+
 ## Version 3.13
 - More keys that work in any program: there is now one for everything the window can do, including the View and Options switches, signing in and out, and moving buffers (about 90 in all; only keys a normal keyboard has). Windows+Control+Alt plus 1 to 9 goes to a buffer, S boosts, L favorites, K bookmarks, Q quotes, E edits, F follows, M mutes, F5 refreshes, F3 searches, C opens your Telegram chats, Insert records a voice message, and more. Help lists them all, and each can be changed or turned off in Options, "Choose the keys for any program". A window a key opens comes to the front, and when you are done you are back in the program you were in.
 - Help is now a web page with headings, so you can move through it with H in your screen reader. F1 opens it.

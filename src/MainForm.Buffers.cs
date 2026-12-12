@@ -65,7 +65,55 @@ namespace BarkPark
             // The others fill quietly, so switching to them is quick.
             foreach (var b in _buffers.ToList())
                 if (api == _api && !b.Loaded && (!IsTelegram(b) || _tg != null)) await Fetch(b, true);
-            if (api == _api) _timer.Start();
+            if (api == _api) { _timer.Start(); StartStream(api); }
+        }
+
+        // ---- Mastodon tells us when something new comes ----
+
+        System.Threading.CancellationTokenSource _streamStop;
+        readonly Timer _streamSoon = new Timer { Interval = 600 };
+        readonly HashSet<string> _streamKinds = new HashSet<string>();
+
+        /// <summary>Opens the server's live connection. What it announces is fetched at once, instead of at the next minute check.</summary>
+        void StartStream(Mastodon api)
+        {
+            StopStream();
+            var stop = _streamStop = new System.Threading.CancellationTokenSource();
+            if (_streamSoon.Tag == null)
+            {
+                _streamSoon.Tag = "set";
+                _streamSoon.Tick += async (s, e) => await StreamFetch();
+            }
+            var ignored = api.Stream(kind =>
+            {
+                try { BeginInvoke((Action)(() => { if (!stop.IsCancellationRequested) StreamEvent(kind); })); }
+                catch (Exception) { }
+            }, stop.Token);
+        }
+
+        void StopStream()
+        {
+            if (_streamStop != null) { _streamStop.Cancel(); _streamStop = null; }
+            _streamSoon.Stop();
+            _streamKinds.Clear();
+        }
+
+        void StreamEvent(string kind)
+        {
+            string buffer = kind == "notification" ? "notifications" : kind == "conversation" ? "messages" : "home";
+            _streamKinds.Add(buffer);
+            // Several things at once (a boost, then its notification) are fetched together.
+            if (!_streamSoon.Enabled) _streamSoon.Start();
+        }
+
+        async Task StreamFetch()
+        {
+            _streamSoon.Stop();
+            if (_streamKinds.Count == 0 || _api == null) return;
+            if (_checking) { _streamSoon.Start(); return; }   // one is already looking: try again in a moment
+            var kinds = _streamKinds.ToList();
+            _streamKinds.Clear();
+            await CheckForNew(b => kinds.Contains(b.Kind));
         }
 
         /// <summary>Learns whose account this is. Tried again later if the server can't be reached.</summary>
@@ -115,6 +163,7 @@ namespace BarkPark
             var api = _api;
             var old = _signIn;
             _timer.Stop();
+            StopStream();
             _signIn = null; _api = null; _me = null;
             Storage.Forget();
             _settings.Buffers = null;
@@ -588,7 +637,7 @@ namespace BarkPark
         }
 
         /// <summary>Every minute: look for new things, and play one sound for the most important kind.</summary>
-        async Task CheckForNew()
+        async Task CheckForNew(Func<Timeline, bool> only = null)
         {
             if (_checking || _settings.NoAutoFetch || _api == null) return;
             _checking = true;
@@ -596,7 +645,7 @@ namespace BarkPark
             {
                 var found = new HashSet<string>();
                 // Telegram sends new things by itself, so it isn't asked.
-                foreach (var b in _buffers.Where(x => !IsTelegram(x)).ToList())
+                foreach (var b in _buffers.Where(x => !IsTelegram(x) && (only == null || only(x))).ToList())
                 {
                     var fresh = await Fetch(b, true);
                     if (fresh.Count == 0) continue;
