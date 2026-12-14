@@ -24,6 +24,13 @@ mcs -target:winexe -langversion:7 -optimize+ -win32icon:src/BarkPark.ico $REFS -
 cp src/App.config "build/Bark Park.exe.config"
 makensis -V2 -DVERSION="$VERSION" -DBUILD="$(pwd)/build" -DOUTDIR="$(pwd)/dist" -DICON="$(pwd)/src/BarkPark.ico" installer/BarkPark.nsi
 # The two files for a GitHub release, which the updater reads. GitHub dislikes spaces in names.
+# A release without the Telegram key would make everyone signing in fetch their own, so no release files without it
+# (3.11 to 3.15 went out that way). tools/key-from-release.sh gets the key back from a release that has it.
+if [ "$KEY_ID" = 0 ]; then
+  rm -f dist/update.json "dist/BarkPark-Setup-$VERSION.exe"
+  echo "WARNING: no telegram-app.txt, so this build has no Telegram key. Not for release." >&2
+  exit 1
+fi
 ASSET="BarkPark-Setup-$VERSION.exe"
 cp "dist/Bark Park Setup $VERSION.exe" "dist/$ASSET"
 SHA=$(sha256sum "dist/$ASSET" | cut -c1-64)

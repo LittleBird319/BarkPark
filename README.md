@@ -40,6 +40,7 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 
 ## Version 3.16
 
+- Signing in to Telegram asks for just your phone number again. Versions 3.11 to 3.15 also asked for an api_id and api_hash by mistake.
 - Enter on a post with sound or video now opens the player and starts it, on Mastodon and Telegram. Shift+Enter reads the whole post or message. A post with a content warning still reads first.
 - The player has a speed box (1x, 1.5x, 2x). Control+Left and Right go back and ahead 10 seconds, Control+Space pauses, Control+Shift+X changes speed, and Escape closes it. Sound keeps its normal pitch when faster; video may sound higher.
 - Telegram voice messages now play in the player and no longer right in the list.
