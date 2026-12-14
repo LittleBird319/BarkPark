@@ -210,9 +210,10 @@ namespace BarkPark
         /// The words of a post. When the quoted post is shown (or can't be), the stand-in "RE: web address"
         /// is left out.
         /// </summary>
-        static string Words(Status post)
+        static string Words(Status post, bool whole = false)
         {
             var html = post.Content ?? "";
+            if (whole) html = WholeNames(html, post.Mentions);
             bool native = post.Quote != null;
             bool marked = QuoteStandIn.IsMatch(html);
             if (marked) html = QuoteStandIn.Replace(html, "");
@@ -233,17 +234,44 @@ namespace BarkPark
             return text;
         }
 
+        static readonly Regex Mentioned = new Regex(@"<a\s[^>]*class\s*=\s*[""'][^""']*(?<![\w-])mention(?![\w-])[^""']*[""'][^>]*>.*?</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        /// <summary>
+        /// Mastodon writes a mention as "@name" with the server left off. Copied into a new post, that reaches
+        /// nobody on another server, so the whole "@name@server" is put back.
+        /// </summary>
+        public static string WholeNames(string html, List<Mention> mentions)
+        {
+            if (mentions == null || mentions.Count == 0) return html;
+            return Mentioned.Replace(html, m =>
+            {
+                if (m.Value.IndexOf("hashtag", StringComparison.OrdinalIgnoreCase) >= 0) return m.Value;
+                var h = Href.Match(m.Value);
+                var url = h.Success ? WebUtility.HtmlDecode(h.Groups[1].Value) : "";
+                var found = mentions.Find(x => x.Url == url);
+                if (found == null)
+                {
+                    // Some servers link with a different address: go by the name, if only one person has it.
+                    var name = FromHtml(m.Value).TrimStart('@').Split('@')[0];
+                    var same = mentions.FindAll(x => x.Acct != null && string.Equals(x.Acct.Split('@')[0], name, StringComparison.OrdinalIgnoreCase));
+                    if (same.Count == 1) found = same[0];
+                }
+                return found == null || string.IsNullOrEmpty(found.Acct) ? m.Value : "@" + WebUtility.HtmlEncode(found.Acct);
+            });
+        }
+
         static Status QuoteOf(Status post)
         {
             return post.Quote != null && post.Quote.QuotedStatus != null ? post.Quote.QuotedStatus : post.Linked;
         }
 
         /// <summary>What a quoted post says, on one line.</summary>
-        static string Said(Status quote, DateTime nowUtc)
+        static string Said(Status quote, DateTime nowUtc, bool whole)
         {
             var said = !string.IsNullOrWhiteSpace(quote.SpoilerText)
                 ? S.ContentWarning(OneLine(quote.SpoilerText).TrimEnd('.')) + "."
-                : OneLine(Words(quote));
+                : OneLine(Words(quote, whole));
             if (string.IsNullOrWhiteSpace(quote.SpoilerText))
             {
                 var media = Attachments(quote);
@@ -258,13 +286,13 @@ namespace BarkPark
         /// "Quoting Sam: what Sam said", why it can't be shown, or "" when nothing is quoted.
         /// A quote of a quote goes on: "Sam was quoting Pat: what Pat said".
         /// </summary>
-        static string Quoted(Status post, DateTime nowUtc)
+        static string Quoted(Status post, DateTime nowUtc, bool whole = false)
         {
             var quote = QuoteOf(post);
             if (quote != null && quote.Account != null)
             {
                 var parts = new List<string>();
-                var said = Said(quote, nowUtc);
+                var said = Said(quote, nowUtc, whole);
                 parts.Add(S.Quoting(OneLine(quote.Account.Name)) + (said.Length > 0 ? ": " + said : ""));
                 var outer = quote;
                 for (int depth = 0; depth < 4; depth++)
@@ -273,7 +301,7 @@ namespace BarkPark
                     var name = OneLine(outer.Account.Name);
                     if (inner != null && inner.Account != null)
                     {
-                        said = Said(inner, nowUtc);
+                        said = Said(inner, nowUtc, whole);
                         parts.Add(S.WasQuoting(name) + " " + OneLine(inner.Account.Name) + (said.Length > 0 ? ": " + said : ""));
                         outer = inner;
                         continue;
@@ -349,13 +377,13 @@ namespace BarkPark
             if (post.Account != null) b.Append(" (@").Append(post.Account.Acct).Append(")");
             b.Append("\n");
             if (!string.IsNullOrWhiteSpace(post.SpoilerText)) b.Append(S.ContentWarning(OneLine(post.SpoilerText))).Append("\n");
-            var said = Words(post);
+            var said = Words(post, true);
             var text = Emoji.Clean(said, post.Emojis);
             if (text.Length == 0 && said.Length > 0) text = S.OnlyEmojis;
             if (text.Length > 0) b.Append(text).Append("\n");
             var media = Attachments(post);
             if (media.Length > 0) b.Append(media).Append("\n");
-            var quoted = Quoted(post, nowUtc);
+            var quoted = Quoted(post, nowUtc, true);
             if (quoted.Length > 0) b.Append(quoted).Append("\n");
             var poll = PollLines(post.Poll, nowUtc);
             if (poll.Length > 0) b.Append(poll).Append("\n");

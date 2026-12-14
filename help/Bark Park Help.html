@@ -58,7 +58,9 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 <ul>
 <li><kbd>Up and Down arrows</kbd>: move through the buffer</li>
 <li><kbd>Left and Right arrows</kbd>: change buffers</li>
-<li><kbd>Enter</kbd>: read the full post</li>
+<li><kbd>Enter</kbd>: on a post with sound or video, open the player and start it. On any other post, read the full post</li>
+<li><kbd>Shift+Enter</kbd>: read the full post, whatever is in it. Mentions there have their full @name@server, ready to copy</li>
+<li><kbd>In the player</kbd>: Space on Play or Control+Space pauses, Control+Left and Right go back and ahead 10 seconds, Control+Shift+X changes the speed, Escape closes it and stops</li>
 <li><kbd>Escape</kbd>: go back to the list</li>
 <li><kbd>Control+A, in the full post</kbd>: select all of it, to copy with Control+C. Works in any text box in Bark Park&#x27;s windows too</li>
 <li><kbd>Control+M</kbd>: play or view attachments</li>
@@ -126,7 +128,7 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 <ul>
 <li><kbd>Control+Shift+T</kbd>: your chats; press it again to go back to Mastodon. Telegram and Mastodon each have their own buffers, and this is the way between them</li>
 <li><kbd>Control+F, in Telegram</kbd>: search messages in all chats or this one, or find people and groups. Enter on a result opens the chat</li>
-<li><kbd>Enter</kbd>: open the selected chat. On a voice message or sound, play it right here; Enter again pauses, and Escape stops. On a picture, video or file, open it as Control+M does</li>
+<li><kbd>Enter</kbd>: open the selected chat. On a voice message, sound or video, open the player and start it. On a picture or file, open it as Control+M does. Shift+Enter reads the whole message</li>
 <li><kbd>Control+P</kbd>: write a message to the chat. If you close without sending, your words are kept as the chat&#x27;s draft, on all your devices; erase them all and close to remove it</li>
 <li><kbd>Control+R</kbd>: reply to the selected message</li>
 <li><kbd>Control+U</kbd>: go to the first message that was unread when you came to this chat</li>
@@ -284,6 +286,14 @@ It isn't signed, so Windows may say it protected your PC. If you choose to run i
 <li>Everything is also in the Telegram menu, and each version below says more.</li>
 </ul>
 <h2 id="whats-new">What's new</h2>
+<h3 id="version-3-16">Version 3.16</h3>
+<ul>
+<li>Enter on a post with sound or video now opens the player and starts it, on Mastodon and Telegram. Shift+Enter reads the whole post or message. A post with a content warning still reads first.</li>
+<li>The player has a speed box (1x, 1.5x, 2x). Control+Left and Right go back and ahead 10 seconds, Control+Space pauses, Control+Shift+X changes speed, and Escape closes it. Sound keeps its normal pitch when faster; video may sound higher.</li>
+<li>Telegram voice messages now play in the player and no longer right in the list.</li>
+<li>Mentions: the full post now shows each @name@server, so a copied mention reaches the person on any server.</li>
+<li>A quote of someone on another server is checked again, so "not approved yet" goes away once their server says yes.</li>
+</ul>
 <h3 id="version-3-15">Version 3.15</h3>
 <ul>
 <li>A post that quotes a post that itself quotes another now shows both. Before, you heard only the first quote: if Josh quoted Liam and you quoted Josh, you heard your words and Josh's but not Liam's. Now you hear "Quoting Josh: what Josh said. Josh was quoting Liam: what Liam said." This goes down a few levels. If the inner post can't be loaded or shown, it says so.</li>

@@ -39,6 +39,16 @@ namespace BarkPark
                 if (d.ShowDialog(DialogOwner) != DialogResult.OK) return;
             Sounds.Play("sent");
             Speech.Say(S.Posted);
+            if (quoteId != null) CheckQuoteSoon();
+        }
+
+        async void CheckQuoteSoon()
+        {
+            var api = _api;
+            await Task.Delay(8000);
+            if (api != _api || IsDisposed) return;
+            if (_current != null && !IsTelegram(_current)) await Fetch(_current, true);
+            await CheckQuotes();
         }
 
         void Quote()
@@ -651,7 +661,10 @@ namespace BarkPark
 
         // ---- looking and listening ----
 
-        async void ShowMedia()
+        /// <summary>The player that is open, so the any-program stop key can close it.</summary>
+        MediaDialog _player;
+
+        async void ShowMedia(bool playNow = false)
         {
             if (Selected != null && (Selected.Message != null || Selected.Chat != null)) { TgPlay(); return; }
             var post = SelectedPost();
@@ -667,8 +680,9 @@ namespace BarkPark
                 }
             }
             catch (Exception) { }
-            try { using (var d = new MediaDialog(post.Attachments)) d.ShowDialog(DialogOwner); }
+            try { using (var d = new MediaDialog(post.Attachments, null, playNow)) { _player = d; d.ShowDialog(DialogOwner); } }
             catch (Exception ex) { Failed(ex); }
+            finally { _player = null; }
         }
 
         void OpenInBrowser()

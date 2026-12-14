@@ -77,33 +77,39 @@ namespace BarkPark
             var m = item == null ? null : item.Message ?? (item.Chat == null ? null : item.Chat.Last);
             if (m == null || m.File == null || m.Kind == null) { Speech.Say(S.TgNothingToPlay); return; }
             if (m.Kind == "file") { await TgSaveFile(tg, m); return; }
-            // One thing playing at a time.
-            _inline.Close();
-            _inlineKey = null;
             var type = m.Kind == "picture" ? "image" : m.Kind == "voice" ? "audio" : m.Kind;
             var media = new Media { Id = m.ChatKey + "-" + m.Id, Type = type, Description = TgText.Body(m) };
             bool told = false;
+            var key = m.ChatKey + "/" + m.Id;
+            bool voice = m.Kind == "voice";
             try
             {
                 using (var d = new MediaDialog(new List<Media> { media }, async (x, folder) =>
                 {
-                    Directory.CreateDirectory(folder);
-                    var path = Path.Combine(folder, TgFileName(m));
-                    await tg.Download(m, path);
-                    // Voice messages at your chosen speed, keeping their pitch.
-                    int speed = VoiceSpeed;
-                    if (m.Kind != "voice" || speed == 100) return path;
-                    return await Task.Run(() => VoiceFile.AtSpeed(MediaFiles.Playback(path), speed));
+                    string path;
+                    if (_playable.TryGetValue(key, out path) && File.Exists(path)) return path;
+                    Directory.CreateDirectory(_playFolder);
+                    path = Path.Combine(_playFolder, TgFileName(m));
+                    var part = path + ".part";
+                    await tg.Download(m, part);
+                    if (File.Exists(path)) File.Delete(path);
+                    File.Move(part, path);
+                    _playable[key] = path;
+                    return path;
                 }, true, async () =>
                 {
                     // Playing a voice or video message marks it as heard, as in Telegram's own apps.
                     if (told || m.Mine || (m.Kind != "voice" && m.Kind != "video")) return;
                     told = true;
                     try { await tg.MarkListened(m); } catch (Exception) { }
-                }))
+                }, voice ? VoiceSpeed : 100, voice ? RememberVoiceSpeed : (Action<int>)null))
+                {
+                    _player = d;
                     d.ShowDialog(DialogOwner);
+                }
             }
             catch (Exception ex) { Failed(ex); }
+            finally { _player = null; }
         }
 
         /// <summary>Other files are only saved, never opened for you.</summary>

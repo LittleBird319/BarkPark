@@ -39,8 +39,18 @@ namespace BarkPark
         readonly Func<Media, string, Task<string>> _get;
         readonly Action _played;
 
-        public MediaDialog(List<Media> media, Func<Media, string, Task<string>> get = null, bool playNow = false, Action played = null)
-            : base(S.MediaTitle, 520, 600)
+        static readonly int[] Speeds = { 100, 150, 200 };
+        readonly ComboBox _speed = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly Action<int> _speedChosen;
+        /// <summary>The file at normal speed, and how much faster the file that is open has been made.</summary>
+        string _base;
+        int _stretched = 100;
+
+        int Percent { get { return Speeds[Math.Max(0, _speed.SelectedIndex)]; } }
+
+        public MediaDialog(List<Media> media, Func<Media, string, Task<string>> get = null, bool playNow = false, Action played = null,
+            int speed = 100, Action<int> speedChosen = null)
+            : base(S.MediaTitle, 520, 650)
         {
             _media = media;
             _get = get;
@@ -56,6 +66,10 @@ namespace BarkPark
             _back = Button(S.BackButton, (s, e) => Skip(-10));
             _ahead = Button(S.AheadButton, (s, e) => Skip(10));
             Buttons(_play, _back, _ahead);
+            foreach (var s in Speeds) _speed.Items.Add(S.TgSpeedName(s));
+            _speed.SelectedIndex = Math.Max(0, Array.IndexOf(Speeds, speed));
+            _speedChosen = speedChosen;
+            Add(_speed, S.SpeedLabel);
             Add(_volume, S.VideoVolume);
             var browser = Button(S.BrowserButton, (s, e) => Browse());
             var close = Button(S.CloseButton, null, DialogResult.Cancel);
@@ -64,7 +78,9 @@ namespace BarkPark
             _volume.ValueChanged += (s, e) => Volume();
             _watch.Tick += (s, e) => Watch();
             _list.SelectedIndexChanged += (s, e) => ShowSelected();
-            _list.SelectedIndex = 0;
+            // Start on the sound or video, if there is one.
+            _list.SelectedIndex = Math.Max(0, media.FindIndex(x => x.Type != "image"));
+            _speed.SelectedIndexChanged += (s, e) => SpeedChanged();
             if (playNow && !IsPicture) Shown += (s, e) => { _play.Focus(); PlayPause(); };
             FormClosed += (s, e) => { _watch.Stop(); Stop(); try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); } catch (Exception) { } };
         }
@@ -126,7 +142,7 @@ namespace BarkPark
             _description.Text = Described(m);
             bool picture = m.Type == "image";
             _picture.Visible = picture;
-            _play.Enabled = _back.Enabled = _ahead.Enabled = !picture;
+            _play.Enabled = _back.Enabled = _ahead.Enabled = _speed.Enabled = !picture;
             if (_get != null) { if (picture) ShowFetched(m); return; }
             var address = _address = Web(m.Url) ?? Web(m.RemoteUrl);
             if (address == null) return;
@@ -193,7 +209,7 @@ namespace BarkPark
             return path;
         }
 
-        bool Load(string path)
+        bool Open(string path)
         {
             Stop();
             int error;
@@ -206,7 +222,55 @@ namespace BarkPark
             Ask("set " + Alias + " time format milliseconds");
             if (video) Ask("put " + Alias + " destination at 0 0 " + _screen.ClientSize.Width + " " + _screen.ClientSize.Height);
             Volume();
+            if (Percent != _stretched && _stretched == 100)
+            {
+                Say("set " + Alias + " speed " + Percent * 10, out error);
+                if (error != 0) Speech.Say(S.SpeedNotHere);
+            }
             return true;
+        }
+
+        /// <summary>A new speed: carry on from the same moment.</summary>
+        async void SpeedChanged()
+        {
+            if (_speedChosen != null) _speedChosen(Percent);
+            Speech.Say(S.PlayingAt(S.TgSpeedName(Percent)));
+            if (!_open || _busy || _base == null) return;
+            bool was = _playing;
+            try
+            {
+                _busy = true;
+                long at;
+                long.TryParse(Ask("status " + Alias + " position"), out at);
+                // Where that is in the recording at normal speed.
+                double moment = at * _stretched / 100.0;
+                var path = await Prepare(_base);
+                if (IsDisposed || !Open(path)) return;
+                Ask("seek " + Alias + " to " + (long)(moment * 100 / _stretched));
+                if (was) { Ask("play " + Alias); _playing = true; _watch.Start(); }
+            }
+            catch (Exception ex) { Record(ex.ToString()); }
+            finally { _busy = false; }
+        }
+
+        async Task<string> Prepare(string path)
+        {
+            int percent = Percent, stretched = 100;
+            var ready = await Task.Run(() => MediaFiles.ForSpeed(path, percent, out stretched));
+            _stretched = stretched;
+            return ready;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (!IsPicture)
+            {
+                if (keyData == (Keys.Control | Keys.Left)) { Skip(-10); return true; }
+                if (keyData == (Keys.Control | Keys.Right)) { Skip(10); return true; }
+                if (keyData == (Keys.Control | Keys.Space)) { PlayPause(); return true; }
+                if (keyData == (Keys.Control | Keys.Shift | Keys.X)) { _speed.SelectedIndex = (_speed.SelectedIndex + 1) % Speeds.Length; return true; }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         async void PlayPause()
@@ -217,10 +281,12 @@ namespace BarkPark
                 if (_open && _playing) { Ask("pause " + Alias); _playing = false; Speech.Say(S.MediaPaused); return; }
                 if (_open) { Ask("play " + Alias); _playing = true; _watch.Start(); return; }
                 _busy = true;
-                var path = await Fetch();
+                _base = await Fetch();
+                if (IsDisposed) return;
+                var path = await Prepare(_base);
                 if (IsDisposed) return;
                 int error = 0;
-                if (Load(path)) { Say("play " + Alias, out error); if (error == 0) { _playing = true; _watch.Start(); if (_played != null) _played(); return; } Record("Could not play " + path + ": " + Reason(error)); Stop(); }
+                if (Open(path)) { Say("play " + Alias, out error); if (error == 0) { _playing = true; _watch.Start(); if (_played != null) _played(); return; } Record("Could not play " + path + ": " + Reason(error)); Stop(); }
                 // Windows' own player can't do it: the player you have on your computer will.
                 Speech.Say(S.MediaDefaultPlayer);
                 if (_played != null) _played();

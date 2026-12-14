@@ -152,6 +152,7 @@ namespace BarkPark
         void Key(string action)
         {
             if (IsDisposed) return;
+            if (action == "tgstop" && _player != null) { _player.Close(); Speech.Say(S.MediaStopped); return; }
             // Another window of Bark Park is open (the writing window, say): it comes first.
             if (_inKey || !Foreground.IsFree(this)) { Speech.Hot = true; try { Speech.Say(S.HkBusy); } finally { Speech.Hot = false; } return; }
             _inKey = true;
@@ -215,7 +216,7 @@ namespace BarkPark
                     case "tgpinned": TgShowPinned(); break;
                     case "tggroup": TgGroup(); break;
                     case "tgblocked": TgBlockedList(); break;
-                    case "tgstop": if (!TgStopPlaying()) Speech.Say(S.NothingHere); break;
+                    case "tgstop": Speech.Say(S.NothingPlaying); break;
                     case "signin": DoSignIn(); break;
                     case "profile": EditProfile(); break;
                     case "signout": DoSignOut(); break;

@@ -37,6 +37,56 @@ namespace BarkPark
             return clean.Length == 0 ? "Telegram file" : clean;
         }
 
+        /// <summary>
+        /// An MP3 (what Mastodon makes of every sound you upload) as a .wav beside it, so it can be played faster
+        /// without changing how high it sounds.
+        /// </summary>
+        public static string Mp3ToWav(string path)
+        {
+            var wav = path + ".wav";
+            if (File.Exists(wav)) return wav;
+            var all = new List<short>();
+            int rate;
+            using (var mp3 = new NLayer.MpegFile(path))
+            {
+                rate = mp3.SampleRate;
+                int channels = Math.Max(1, mp3.Channels), got;
+                var buffer = new float[4096 * channels];
+                while ((got = mp3.ReadSamples(buffer, 0, buffer.Length)) > 0)
+                    for (int i = 0; i + channels <= got; i += channels)
+                    {
+                        float sum = 0;
+                        for (int c = 0; c < channels; c++) sum += buffer[i + c];
+                        all.Add((short)Math.Max(short.MinValue, Math.Min(short.MaxValue, sum / channels * 32767)));
+                    }
+            }
+            if (all.Count == 0) return null;
+            VoiceFile.WriteWav(wav, all.ToArray(), rate);
+            return wav;
+        }
+
+        /// <summary>
+        /// The file to play at a speed. "stretched" says how much faster the file itself now is: 100 means it is
+        /// unchanged, and the player has to be asked to go faster.
+        /// </summary>
+        public static string ForSpeed(string path, int percent, out int stretched)
+        {
+            stretched = 100;
+            if (percent == 100) return path;
+            try
+            {
+                var e = Path.GetExtension(path).ToLowerInvariant();
+                // Very long recordings would take too long to rework.
+                if (new FileInfo(path).Length > (e == ".mp3" ? 30000000 : 200000000)) return path;
+                var wav = e == ".wav" ? path : e == ".mp3" ? Mp3ToWav(path) : null;
+                if (wav == null) return path;
+                var faster = VoiceFile.AtSpeed(wav, percent);
+                if (faster != wav) stretched = percent;
+                return faster;
+            }
+            catch (Exception) { return path; }
+        }
+
         /// <summary>Voice messages are Opus sound, which Windows can't play by itself. Returns a .wav, or the file as it was.</summary>
         public static string Playback(string path)
         {

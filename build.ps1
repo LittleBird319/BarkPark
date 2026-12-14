@@ -17,7 +17,7 @@ $version = ([regex]::Match((Get-Content src\Mastodon.cs -Raw), 'Version = "([0-9
 New-Item -ItemType Directory -Force build, dist | Out-Null
 $refs = @('-nostdlib', "-r:$R\mscorlib.dll", "-r:$R\System.dll", "-r:$R\System.Core.dll", "-r:$R\System.Net.Http.dll",
   "-r:$R\System.Runtime.Serialization.dll", "-r:$R\System.Xml.dll", "-r:$R\System.Security.dll", "-r:$R\Microsoft.CSharp.dll",
-  "-r:$R\Facades\netstandard.dll", '-r:lib\WTelegramClient.dll', '-r:lib\Concentus.dll', '-r:lib\Concentus.Oggfile.dll')
+  "-r:$R\Facades\netstandard.dll", "-r:$R\Facades\System.Runtime.dll", "-r:$R\Facades\System.IO.dll", '-r:lib\WTelegramClient.dll', '-r:lib\Concentus.dll', '-r:lib\Concentus.Oggfile.dll', '-r:lib\NLayer.dll')
 
 # Tests: the parts that don't need a window.
 $testSrc = 'Strings','Emoji','MediaFiles','HotkeyText','Model','PostText','Mastodon','BrowserAnswer','Item','Filters','Timeline','TelegramData','TelegramMap','Telegram' | ForEach-Object { "src\$_.cs" }

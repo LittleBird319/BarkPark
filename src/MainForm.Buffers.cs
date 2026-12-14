@@ -347,6 +347,16 @@ namespace BarkPark
             _picture.LoadAsync(picture.PreviewUrl);
         }
 
+        /// <summary>Shift+Enter: the whole post, even when Enter would play it.</summary>
+        void ReadFull()
+        {
+            var item = _list.SelectedItem as Item;
+            if (item == null || item.Chat != null || item.Tag != null || IsTgSearch(_current)) { ReadSelected(); return; }
+            _full.Focus();
+            _full.Select(0, 0);
+        }
+
+        /// <summary>Enter: opens what the row is, and plays its sound or video.</summary>
         void ReadSelected()
         {
             var item = _list.SelectedItem as Item;
@@ -355,6 +365,10 @@ namespace BarkPark
             if (item.Chat != null) { OpenChat(item.Chat); return; }
             if (item.Tag != null) { OpenTag(item.Tag.Name); return; }
             if (IsTelegram(_current) && TgEnter(item)) return;
+            // Behind a content warning, Enter reads first: nothing plays until you have heard the warning.
+            var post = item.Post;
+            var kind = PostText.MediaKind(post);
+            if ((kind == "audio" || kind == "video") && string.IsNullOrWhiteSpace(post.SpoilerText)) { ShowMedia(true); return; }
             _full.Focus();
             _full.Select(0, 0);
         }
@@ -658,8 +672,39 @@ namespace BarkPark
                 }
                 var sound = new[] { "message", "mention", "notification", "newpost", "update" }.FirstOrDefault(found.Contains);
                 if (sound != null) Sounds.Play(sound);
+                await CheckQuotes();
             }
             finally { _checking = false; }
+        }
+
+        /// <summary>
+        /// A quote of someone on another server shows as not approved until their server answers, usually within
+        /// seconds. The post was fetched before that, so ask about those again.
+        /// </summary>
+        async Task CheckQuotes()
+        {
+            var api = _api;
+            if (api == null) return;
+            var waiting = _buffers.SelectMany(x => x.All).Select(i => i.Post)
+                .Where(p => p != null && p.Quote != null && p.Quote.State == "pending" && Recent(p))
+                .ToList();
+            bool changed = false;
+            foreach (var same in waiting.GroupBy(p => p.Id).Take(5))
+            {
+                var now = await api.GetStatus(same.Key);
+                if (api != _api) return;
+                if (now == null || now.Quote == null || now.Quote.State == "pending") continue;
+                foreach (var p in same) p.Quote = now.Quote;
+                changed = true;
+            }
+            if (changed) RedrawInPlace();
+        }
+
+        static bool Recent(Status p)
+        {
+            DateTime when;
+            return DateTime.TryParse(p.CreatedAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out when)
+                && DateTime.UtcNow - when < TimeSpan.FromDays(2);
         }
 
         // ---- auto-read ----

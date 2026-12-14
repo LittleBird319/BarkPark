@@ -65,6 +65,7 @@ namespace BarkPark
     public class Mention
     {
         [DataMember(Name = "acct")] public string Acct;
+        [DataMember(Name = "url")] public string Url;
     }
 
     [DataContract]

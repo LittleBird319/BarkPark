@@ -185,6 +185,8 @@ static partial class Tests
         Equal("June 9, 11:30 PM", PostText.When(at(new DateTime(2026, 6, 9, 23, 30, 0, DateTimeKind.Local)), noon, TimeStyle.Clock), "yesterday");
         Equal("December 31, 2025, 11:30 PM", PostText.When(at(new DateTime(2025, 12, 31, 23, 30, 0, DateTimeKind.Local)), noon, TimeStyle.Both), "last year");
 
+        Mentions();
+        Speed();
         Server().Wait();
         SignInAnswer().Wait();
 
@@ -197,6 +199,36 @@ static partial class Tests
     {
         return "{\"id\":\"" + id + "\",\"created_at\":\"2026-01-10T11:00:00.000Z\",\"content\":\"<p>post " + id +
                "</p>\",\"spoiler_text\":\"\",\"reblog\":null,\"media_attachments\":[],\"account\":{\"id\":\"9\",\"username\":\"sam\",\"acct\":\"sam\",\"display_name\":\"\"}}";
+    }
+
+    static void Mentions()
+    {
+        var people = new List<Mention> {
+            new Mention { Acct = "chris", Url = "https://home.example/@chris" },
+            new Mention { Acct = "pat@far.example", Url = "https://far.example/@pat" },
+            new Mention { Acct = "lee@other.example", Url = "https://other.example/users/lee" } };
+        Func<string, string, string> a = (url, name) => "<span class=\"h-card\"><a href=\"" + url + "\" class=\"u-url mention\">@<span>" + name + "</span></a></span>";
+        var html = a("https://home.example/@chris", "chris") + " " + a("https://far.example/@pat", "pat") + " " + a("https://other.example/@lee", "lee") +
+            " <a href=\"https://home.example/tags/dog\" class=\"mention hashtag\">#<span>dog</span></a>";
+        Equal("@chris @pat@far.example @lee@other.example #dog", PostText.FromHtml(PostText.WholeNames(html, people)), "whole mention names");
+        var post = new Status { Id = "1", Content = html, Mentions = people, Account = new Account { DisplayName = "Sam", Acct = "sam" } };
+        Check(PostText.Full(post, DateTime.UtcNow).Contains("@pat@far.example"), "full post has the server");
+        Check(!PostText.Line(post, DateTime.UtcNow).Contains("@far.example"), "list line stays short");
+    }
+
+    static void Speed()
+    {
+        // test.mp3, when there is one beside the tests: two seconds of tone.
+        var mp3 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test.mp3");
+        int stretched;
+        Equal("x.mp4", MediaFiles.ForSpeed("x.mp4", 150, out stretched), "video is left to the player");
+        Equal(100, stretched, "video not stretched");
+        if (!File.Exists(mp3)) return;
+        var faster = MediaFiles.ForSpeed(mp3, 200, out stretched);
+        Equal(200, stretched, "mp3 stretched");
+        int rate;
+        var samples = VoiceFile.ReadWav(faster, out rate);
+        Check(Math.Abs(samples.Length / (double)rate - 1.0) < 0.15, "mp3 at 2x lasts half as long");
     }
 
     static async Task Server()

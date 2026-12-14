@@ -68,6 +68,7 @@ namespace BarkPark
             if (_settings.TextSize > 0) WindowState = FormWindowState.Maximized;
             Speech.Attach(_status);
             SetUpWindowing();
+            FormClosed += (s, e) => { try { if (System.IO.Directory.Exists(_playFolder)) System.IO.Directory.Delete(_playFolder, true); } catch (Exception) { } };
 
             Pictures.Start();
             Pictures.Arrived += () => _list.Invalidate();
@@ -147,7 +148,7 @@ namespace BarkPark
                 Item_(S.MenuFilterPerson, ToggleFilter, Keys.Control | Keys.Shift | Keys.H),
                 Item_(S.MenuHiddenPeople, HiddenPeople, Keys.Control | Keys.Shift | Keys.U),
                 Item_(S.MenuHashtag, Hashtags, Keys.Control | Keys.H),
-                Item_(S.MenuMedia, ShowMedia, Keys.Control | Keys.M),
+                Item_(S.MenuMedia, () => ShowMedia(), Keys.Control | Keys.M),
                 Item_(S.MenuOpen, OpenInBrowser, Keys.None, "Ctrl+Enter"));
 
             var buffers = Menu_(S.MenuBuffers);
@@ -312,7 +313,7 @@ namespace BarkPark
                 if (keyData == Keys.Left) { Step(-1); return true; }
                 if (keyData == Keys.Right) { Step(1); return true; }
                 if (keyData == Keys.Enter) { ReadSelected(); return true; }
-                if (keyData == Keys.Escape && TgStopPlaying()) return true;
+                if (keyData == (Keys.Shift | Keys.Enter)) { ReadFull(); return true; }
                 if (keyData == Keys.Delete) { DeletePost(); return true; }
                 if (keyData == (Keys.Shift | Keys.Delete) && IsTelegram(_current)) { TgDeleteMessage(); return true; }
             }

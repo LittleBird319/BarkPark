@@ -155,11 +155,15 @@ namespace BarkPark
         public static string WasQuoting(string who) { return who + " was quoting"; }
         public static string WasQuotingNothing(string who, string state)
         {
-            return who + " was quoting " + (state == "pending" ? "a post that is waiting for its writer to approve it" : state == "accepted" ? "a post that couldn't be loaded" : "a post that can't be shown");
+            return who + " was quoting " + (state == "pending" ? "a post whose quote is not approved yet" : state == "accepted" ? "a post that couldn't be loaded" : "a post that can't be shown");
         }
-        public const string QuotePending = "Quoting a post that is waiting for its writer to approve it";
+        public const string QuotePending = "Quoting a post. The other server has not approved the quote yet";
         public const string QuoteGone = "Quoting a post that can't be shown";
         public const string QuoteNotLoaded = "Quoting a post that couldn't be loaded";
+        public const string SpeedLabel = "S&peed:";
+        public const string SpeedNotHere = "This one can't be played faster.";
+        public const string NothingPlaying = "Nothing is playing.";
+        public static string PlayingAt(string speed) { return "Speed " + speed + "."; }
         public const string OnlyEmojis = "(only emojis)";
         // starting empty
         public const string MenuClearStart = "Start this buffer em&pty each time";
@@ -363,7 +367,7 @@ namespace BarkPark
                 case "tgpinned": return "Show the pinned Telegram messages";
                 case "tggroup": return "Telegram group: members and settings";
                 case "tgblocked": return "Telegram: people you have blocked";
-                case "tgstop": return "Stop the Telegram voice message that is playing";
+                case "tgstop": return "Stop the sound or video that is playing";
                 case "signin": return "Sign in to Mastodon";
                 case "profile": return "Edit your Mastodon profile";
                 case "signout": return "Sign out of Mastodon";
@@ -580,7 +584,9 @@ namespace BarkPark
             "Reading\r\n" +
             "Up and Down arrows: move through the buffer\r\n" +
             "Left and Right arrows: change buffers\r\n" +
-            "Enter: read the full post\r\n" +
+            "Enter: on a post with sound or video, open the player and start it. On any other post, read the full post\r\n" +
+            "Shift+Enter: read the full post, whatever is in it. Mentions there have their full @name@server, ready to copy\r\n" +
+            "In the player: Space on Play or Control+Space pauses, Control+Left and Right go back and ahead 10 seconds, Control+Shift+X changes the speed, Escape closes it and stops\r\n" +
             "Escape: go back to the list\r\n" +
             "Control+A, in the full post: select all of it, to copy with Control+C. Works in any text box in Bark Park's windows too\r\n" +
             "Control+M: play or view attachments\r\n" +
@@ -642,7 +648,7 @@ namespace BarkPark
             "Telegram\r\n" +
             "Control+Shift+T: your chats; press it again to go back to Mastodon. Telegram and Mastodon each have their own buffers, and this is the way between them\r\n" +
             "Control+F, in Telegram: search messages in all chats or this one, or find people and groups. Enter on a result opens the chat\r\n" +
-            "Enter: open the selected chat. On a voice message or sound, play it right here; Enter again pauses, and Escape stops. On a picture, video or file, open it as Control+M does\r\n" +
+            "Enter: open the selected chat. On a voice message, sound or video, open the player and start it. On a picture or file, open it as Control+M does. Shift+Enter reads the whole message\r\n" +
             "Control+P: write a message to the chat. If you close without sending, your words are kept as the chat's draft, on all your devices; erase them all and close to remove it\r\n" +
             "Control+R: reply to the selected message\r\n" +
             "Control+U: go to the first message that was unread when you came to this chat\r\n" +

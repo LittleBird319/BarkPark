@@ -38,6 +38,14 @@ Building Bark Park yourself from this source? Your build asks for an api_id and 
 - Group admins: Ctrl+Shift+G, then "Manage this person" bans, restricts for a while, lets someone send only text, chooses exactly what they may do, makes an admin with chosen powers, deletes everything they wrote or reports them as spam. "Group permissions" sets what every member may do, "Slow mode" sets the wait between messages, and "Topics on or off" divides the group into topics.
 - Everything is also in the Telegram menu, and each version below says more.
 
+## Version 3.16
+
+- Enter on a post with sound or video now opens the player and starts it, on Mastodon and Telegram. Shift+Enter reads the whole post or message. A post with a content warning still reads first.
+- The player has a speed box (1x, 1.5x, 2x). Control+Left and Right go back and ahead 10 seconds, Control+Space pauses, Control+Shift+X changes speed, and Escape closes it. Sound keeps its normal pitch when faster; video may sound higher.
+- Telegram voice messages now play in the player and no longer right in the list.
+- Mentions: the full post now shows each @name@server, so a copied mention reaches the person on any server.
+- A quote of someone on another server is checked again, so "not approved yet" goes away once their server says yes.
+
 ## Version 3.15
 - A post that quotes a post that itself quotes another now shows both. Before, you heard only the first quote: if Josh quoted Liam and you quoted Josh, you heard your words and Josh's but not Liam's. Now you hear "Quoting Josh: what Josh said. Josh was quoting Liam: what Liam said." This goes down a few levels. If the inner post can't be loaded or shown, it says so.
 
