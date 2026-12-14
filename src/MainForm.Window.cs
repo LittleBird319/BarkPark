@@ -174,7 +174,7 @@ namespace BarkPark
                     case "reply": Write(true); break;
                     case "firstpost": GoToPost(true); break;
                     case "lastpost": GoToPost(false); break;
-                    case "readpost": ReadSelected(); break;
+                    case "readpost": if (ContainsFocus) ReadSelected(); else SayPost(); break;
                     case "boost": Toggle("reblog"); break;
                     case "favorite": Toggle("favourite"); break;
                     case "bookmark": Toggle("bookmark"); break;

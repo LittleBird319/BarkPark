@@ -348,6 +348,13 @@ namespace BarkPark
         }
 
         /// <summary>Shift+Enter: the whole post, even when Enter would play it.</summary>
+        // The any-program key, pressed from somewhere else: there is nothing to focus, so the post is read out.
+        void SayPost()
+        {
+            var item = _list.SelectedItem as Item;
+            Speech.Say(item == null ? S.NothingHere : item.Full(DateTime.UtcNow));
+        }
+
         void ReadFull()
         {
             var item = _list.SelectedItem as Item;
